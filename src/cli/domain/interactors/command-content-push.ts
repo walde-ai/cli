@@ -1,6 +1,15 @@
 import { MakeWaldeAdmin, CredentialsProvider } from '@walde.ai/sdk';
 import { IContentPresenter } from '@/cli/domain/ports/presenters/i-content-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
+import { ResolveContentLocale } from './resolve-content-locale';
+
+export interface CommandContentPushOptions {
+  siteId: string;
+  filePath: string;
+  noCacheInvalidation?: boolean;
+  /** The `--locale` flag; absent, the site's primary language (else `en-us`) publishes. */
+  locale?: string;
+}
 
 /**
  * Command interactor for content push operation
@@ -12,8 +21,8 @@ export class CommandContentPush {
     private readonly configLoader: ILoadConfig
   ) {}
 
-  async execute(siteId: string, filePath: string, noCacheInvalidation?: boolean): Promise<void> {
-    this.presenter.startLoading(`Pushing ${filePath}...`);
+  async execute(options: CommandContentPushOptions): Promise<void> {
+    this.presenter.startLoading(`Pushing ${options.filePath}...`);
 
     try {
       const config = await this.configLoader.execute();
@@ -25,19 +34,30 @@ export class CommandContentPush {
         s3ClientFactory: config.s3ClientFactory
       });
 
-      const result = await walde.site({ id: siteId }).setContentFromFile({ path: filePath }).resolve();
+      // The flag, else the site's primary language, else the default; a
+      // failed site read degrades to the default with a warning.
+      const resolved = await new ResolveContentLocale(walde).execute({ flagLocale: options.locale, siteId: options.siteId });
+      if (resolved.warning !== null) {
+        this.presenter.showWarning(resolved.warning);
+      }
+      this.presenter.showPublishingLocale(resolved.locale, resolved.source);
+
+      const result = await walde
+        .site({ id: options.siteId })
+        .setContentFromFile({ path: options.filePath, locale: resolved.locale })
+        .resolve();
 
       this.presenter.stopLoading();
 
       if (result.isOk()) {
-        this.presenter.showContentPushed(filePath);
+        this.presenter.showContentPushed(options.filePath);
       } else {
         const error = result.unwrapErr();
         throw error;
       }
 
-      if (!noCacheInvalidation) {
-        const invalidationResult = await walde.site({ id: siteId })
+      if (!options.noCacheInvalidation) {
+        const invalidationResult = await walde.site({ id: options.siteId })
           .invalidateCache()
           .resolve();
 

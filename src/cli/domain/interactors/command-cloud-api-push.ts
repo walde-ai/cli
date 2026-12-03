@@ -61,7 +61,7 @@ export class CommandCloudApiPush {
     });
 
     await this.runStep('Installing cloud dependencies...', async () => {
-      await this.cloudDependencyInstaller.install({ cloudApisDirectory: cloudApisPath });
+      await this.cloudDependencyInstaller.install({ cloudDirectory: cloudApisPath });
     });
 
     await this.runStep('Pushing cloud APIs...', async () => {

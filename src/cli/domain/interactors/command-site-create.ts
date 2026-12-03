@@ -1,4 +1,4 @@
-import { MakeWaldeAdmin, CredentialsProvider } from '@walde.ai/sdk';
+import { MakeWaldeAdmin, CredentialsProvider, type Locale } from '@walde.ai/sdk';
 import { ISitePresenter } from '@/cli/domain/ports/presenters/i-site-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 
@@ -7,6 +7,8 @@ import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
  *
  * Creates a site and polls until provisioning completes, displaying
  * a spinner while resources are being provisioned asynchronously.
+ * `locale` declares the site's primary language at creation; omitted, the
+ * site is created without one.
  */
 export class CommandSiteCreate {
   constructor(
@@ -15,7 +17,7 @@ export class CommandSiteCreate {
     private readonly configLoader: ILoadConfig
   ) {}
 
-  async execute(siteName: string | undefined, region: string, waitSeconds?: number): Promise<void> {
+  async execute(siteName: string | undefined, region: string, waitSeconds?: number, locale?: Locale): Promise<void> {
     try {
       const finalSiteName = siteName !== undefined ? siteName : await this.presenter.requestSiteName();
 
@@ -30,7 +32,7 @@ export class CommandSiteCreate {
         s3ClientFactory: config.s3ClientFactory
       });
 
-      const createResult = await walde.sites().create({ name: finalSiteName, region }).resolve();
+      const createResult = await walde.sites().create({ name: finalSiteName, region, defaultLocale: locale }).resolve();
 
       if (createResult.isErr()) {
         this.presenter.stopLoading();

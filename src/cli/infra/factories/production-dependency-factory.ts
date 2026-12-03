@@ -84,6 +84,30 @@ export class ProductionDependencyFactory implements DependencyFactory {
         presenter: PresenterFactory.createContentPresenter(),
         projectRepository: this.createProjectRepository(),
       },
+      publish: {
+        credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
+        presenter: PresenterFactory.createContentPresenter(),
+        projectRepository: this.createProjectRepository(),
+      },
+      pushCustom: {
+        credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
+        presenter: PresenterFactory.createContentPresenter(),
+        projectRepository: this.createProjectRepository(),
+      },
+      delete: {
+        credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
+        presenter: PresenterFactory.createContentPresenter(),
+        projectRepository: this.createProjectRepository(),
+      },
+      restore: {
+        credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
+        presenter: PresenterFactory.createContentPresenter(),
+        projectRepository: this.createProjectRepository(),
+      },
     };
   }
 
@@ -100,6 +124,24 @@ export class ProductionDependencyFactory implements DependencyFactory {
 
   createAssetCommandGroupDependencies(): AssetCommandGroupDependencies {
     return {
+      list: {
+        credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
+        presenter: PresenterFactory.createAssetPresenter(),
+        projectRepository: this.createProjectRepository(),
+      },
+      delete: {
+        credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
+        presenter: PresenterFactory.createAssetPresenter(),
+        projectRepository: this.createProjectRepository(),
+      },
+      rename: {
+        credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
+        presenter: PresenterFactory.createAssetPresenter(),
+        projectRepository: this.createProjectRepository(),
+      },
       push: {
         credentialsProvider: this.createCredentialsRepo(),
         configLoader: ConfigLoaderFactory.Create(),

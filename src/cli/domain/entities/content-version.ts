@@ -1,6 +1,5 @@
 import { Format } from './format';
-import { ContentPart } from '@walde.ai/sdk';
-import { Locale } from '@/cli/domain/types/locale';
+import { ContentPart, type Locale } from '@walde.ai/sdk';
 
 /**
  * Represents a version of user-created content with a specific format and parts

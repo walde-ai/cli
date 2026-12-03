@@ -23,26 +23,22 @@ export class CommandAssetPushAll {
     try {
       let workspaceConfig: ProjectWorkspaceConfig | undefined;
 
-      if (!options.siteId || !options.path) {
+      if (!options.siteId) {
         const found = await this.workspaceConfigRepo.findWorkspace();
         if (!found) {
-          if (!options.siteId) {
-            throw new UserError('No workspace detected and no --site-id provided. Either run from a workspace directory or specify --site-id option.');
-          }
+          throw new UserError('No workspace detected and no --site-id provided. Either run from a workspace directory or specify --site-id option.');
         } else {
           workspaceConfig = found;
         }
       }
 
-      let assetsPath: string;
-      if (options.path) {
-        assetsPath = options.path;
-      } else {
-        if (!workspaceConfig) {
-          throw new UserError('--path is required when using --site-id without a workspace');
-        }
-        assetsPath = workspaceConfig.content.assetsPath;
+      // The workspace configuration carries no asset paths (there is no
+      // content folder in the repository), so an explicit folder is always
+      // required.
+      if (!options.path) {
+        throw new UserError('--path is required: walde asset push --all <folder>. The workspace no longer declares an assets folder.');
       }
+      const assetsPath: string = options.path;
 
       const resolvedAssetsPath = resolve(assetsPath);
       const stats = await stat(resolvedAssetsPath);

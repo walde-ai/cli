@@ -1,6 +1,7 @@
 import { IAssetPresenter } from '@/cli/domain/ports/presenters/i-asset-presenter';
 import { ISpinnerComponent } from '@/cli/domain/ports/presenters/components/i-spinner-component';
 import { IProgressComponent } from '@/cli/domain/ports/presenters/components/i-progress-component';
+import { IPromptComponent } from '@/cli/domain/ports/presenters/components/i-prompt-component';
 import { PresenterConfig } from '@/cli/domain/ports/presenters/presenter-config';
 import { CliTheme } from './cli-theme';
 
@@ -8,11 +9,41 @@ import { CliTheme } from './cli-theme';
  * Asset presenter implementation using component composition
  */
 export class AssetPresenterV1 implements IAssetPresenter {
+  public showManifest(entries: Array<{ key: string; size: number; lastModified: string }>, basePath: string): void {
+    console.log(`Assets (served under ${basePath}):`);
+    if (entries.length === 0) {
+      console.log('  (no assets)');
+      console.log();
+      return;
+    }
+    for (const entry of entries) {
+      const lastModified = entry.lastModified ?? '';
+      console.log(`  ${entry.key}\t${entry.size}\t${lastModified}`);
+    }
+    console.log();
+  }
+
+  public showDeleted(key: string): void {
+    console.log(`✓ Deleted asset '${key}'`);
+  }
+
+  public showRenamed(oldKey: string, newKey: string): void {
+    console.log(`✓ Renamed asset '${oldKey}' to '${newKey}'`);
+  }
+
+  public async requestDeleteConfirmation(key: string): Promise<boolean> {
+    return this.prompt.confirm(`Are you sure you want to delete asset '${key}'? This cannot be undone.`, false);
+  }
+
+  public presentDeletionCancelled(): void {
+    console.log('Asset deletion cancelled.');
+  }
   private errors: Array<{ fileName: string; error: Error }> = [];
 
   constructor(
     private readonly spinner: ISpinnerComponent,
     private readonly progress: IProgressComponent,
+    private readonly prompt: IPromptComponent,
     private readonly config: PresenterConfig
   ) {}
 

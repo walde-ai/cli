@@ -4,8 +4,21 @@ import { ISpinnerComponent } from '@/cli/domain/ports/presenters/components/i-sp
 import { IPromptComponent } from '@/cli/domain/ports/presenters/components/i-prompt-component';
 import { PresenterConfig } from '@/cli/domain/ports/presenters/presenter-config';
 import { Site, SiteState } from '@walde.ai/sdk';
-import { CertificateAssociationsResult } from '@walde.ai/sdk';
+import { CertificateAssociation, CertificateAssociationReason } from '@walde.ai/sdk';
 import { CliTheme } from './cli-theme';
+
+/**
+ * Maps a non-associated domain's reason to the retry guidance printed
+ * beside its status — the same vocabulary split the hub modal uses, in the
+ * CLI's phrasing. Unknown reasons fall back to the "still validating"
+ * sentence so an unexpected server value never renders as a hard failure.
+ */
+export function certificateAssociationPhrase(reason: CertificateAssociationReason): string {
+  if (reason === 'certificate-not-found' || reason === 'distribution-not-found') {
+    return 'verification problem — contact support';
+  }
+  return 'still validating, wait for DNS propagation and retry';
+}
 
 export class SitePresenterV1 implements ISitePresenter {
   constructor(
@@ -88,27 +101,26 @@ export class SitePresenterV1 implements ISitePresenter {
     console.log(CliTheme.body(`  ID:              ${site.id}`));
     console.log(CliTheme.body(`  Name:            ${site.name}`));
     console.log(CliTheme.body(`  Region:          ${site.region || 'N/A'}`));
+    console.log(CliTheme.body(`  Primary language:  ${site.defaultLocale.isSome() ? site.defaultLocale.value : 'Not set'}`));
     console.log(CliTheme.body(`  URL:             ${site.url.isSome() ? site.url.value : 'Pending'}`));
     console.log(CliTheme.body(`  Custom Domains:  ${this.formatCustomDomainsSummary(site)}`));
-  }
-
-  public presentCertificateAssociations(result: CertificateAssociationsResult): void {
-    console.log(CliTheme.accent('Certificate associations:'));
-    for (const [resourceType, assoc] of Object.entries(result.certificateAssociations)) {
-      const status = assoc.associated ? CliTheme.accent('✓ Associated') : CliTheme.soft(`✗ ${assoc.reason}`);
-      console.log(CliTheme.body(`  ${resourceType}: ${status}`));
-    }
   }
 
   public presentCertificateAssociationSuccess(): void {
     console.log(CliTheme.accent('✓ All custom domains verified and certificates associated.'));
   }
 
-  public presentCertificateAssociationPartial(site: Site): void {
+  public presentCertificateAssociationPartial(site: Site, associations: Record<string, CertificateAssociation>): void {
     const domains = site.customDomains || [];
     for (const cd of domains) {
-      const statusColor = cd.status.toString() === 'VERIFIED' ? CliTheme.accent : CliTheme.soft;
-      console.log(CliTheme.body(`  ${cd.domain}: ${statusColor(cd.status.toString())}`));
+      const association = associations[cd.domain];
+      const isVerified = cd.status.toString() === 'VERIFIED';
+      const statusColor = isVerified ? CliTheme.accent : CliTheme.soft;
+      if (association !== undefined && !association.associated) {
+        console.log(CliTheme.body(`  ${cd.domain}: ${statusColor(cd.status.toString())} — ${certificateAssociationPhrase(association.reason)}`));
+      } else {
+        console.log(CliTheme.body(`  ${cd.domain}: ${statusColor(cd.status.toString())}`));
+      }
     }
     console.log();
     console.log(CliTheme.soft('  Some domains are still pending. Wait for DNS propagation and retry.'));

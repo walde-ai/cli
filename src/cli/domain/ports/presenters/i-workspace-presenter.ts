@@ -12,7 +12,5 @@ export interface IWorkspacePresenter {
   requestBuildCommand(defaultValue: string): Promise<string>;
   requestWorkingDirectory(defaultValue: string): Promise<string>;
   requestDistFolder(defaultValue: string): Promise<string>;
-  requestContentPath(defaultValue: string): Promise<string>;
-  requestAssetsPath(defaultValue: string): Promise<string>;
   presentInitSummary(config: ProjectWorkspaceConfig): void;
 }

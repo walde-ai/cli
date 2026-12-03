@@ -5,7 +5,7 @@ import { IAssetPresenter } from '@/cli/domain/ports/presenters/i-asset-presenter
 import { WorkspaceConfigRepo } from '@walde.ai/sdk';
 import { ResolveTarget } from './resolve-target';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
-import { resolve, relative } from 'path';
+import { resolve, basename } from 'path';
 import { stat } from 'fs/promises';
 import { UserError } from '@/cli/domain/exceptions';
 import { ProjectWorkspaceConfig } from '@walde.ai/sdk';
@@ -53,16 +53,9 @@ export class CommandAssetPush {
         }
         assetKey = options.key;
       } else {
-        if (!workspaceConfig) {
-          throw new UserError('--key is required when using --site-id without a workspace');
-        }
-        const assetsPath = workspaceConfig.content.assetsPath;
-        const resolvedAssetsPath = resolve(assetsPath);
-        const relativePath = relative(resolvedAssetsPath, resolvedFilePath);
-        if (relativePath.startsWith('..')) {
-          throw new UserError(`File ${options.filePath} is outside the assets folder (${assetsPath}). Use --key to override.`);
-        }
-        assetKey = relativePath;
+        // With the content folder gone there is no workspace assets folder to
+        // derive a relative key from: the key is the file's own name.
+        assetKey = basename(resolvedFilePath);
       }
 
       this.presenter.showStarting(resolvedFilePath);

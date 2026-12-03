@@ -1,6 +1,6 @@
 {
   "name": "@walde.ai/cli",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Command Line Interface for Walde",
   "type": "module",
   "bin": {
@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "node --loader ts-node/esm src/dev.ts",
     "build": "tsc && node build.mjs",
-    "build:dev": "tsc && node build-dev.mjs"
+    "build:dev": "tsc && node build-dev.mjs",
+    "test": "vitest run"
   },
   "keywords": [],
   "author": "",
@@ -18,7 +19,7 @@
     "@aws-sdk/client-cognito-identity-provider": "^3.0.0",
     "@aws-sdk/client-s3": "^3.0.0",
     "@aws-sdk/client-sns": "^3.0.0",
-    "@walde.ai/sdk": "0.3.2",
+    "@walde.ai/sdk": "0.4.0",
     "amazon-cognito-identity-js": "^6.3.12",
     "chalk": "^5.3.0",
     "cli-table3": "^0.6.3",
@@ -28,7 +29,7 @@
     "ora": "^8.1.0",
     "prompts": "^2.4.2",
     "ws": "^8.20.0",
-    "@walde.ai/ws-protocol": "0.3.2"
+    "@walde.ai/ws-protocol": "0.4.0"
   },
   "devDependencies": {
     "@types/inquirer": "^9.0.0",
@@ -36,6 +37,7 @@
     "@types/prompts": "^2.4.9",
     "esbuild": "^0.24.0",
     "ts-node": "^10.9.2",
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.9"
   }
 }

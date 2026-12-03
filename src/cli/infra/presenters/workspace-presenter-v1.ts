@@ -34,24 +34,12 @@ export class WorkspacePresenterV1 implements IWorkspacePresenter {
     return result || defaultValue;
   }
 
-  public async requestContentPath(defaultValue: string): Promise<string> {
-    const result = await this.prompt.text(`Content path (${defaultValue}):`);
-    return result || defaultValue;
-  }
-
-  public async requestAssetsPath(defaultValue: string): Promise<string> {
-    const result = await this.prompt.text(`Assets path (${defaultValue}):`);
-    return result || defaultValue;
-  }
-
   public presentInitSummary(config: ProjectWorkspaceConfig): void {
     console.log('\nWorkspace configuration:');
     console.log(`  Project ID: ${config.projectId}`);
     console.log(`  Build command: ${config.ui.buildCommand ?? '(none)'}`);
     console.log(`  Working directory: ${config.ui.workingDirectory}`);
     console.log(`  Dist folder: ${config.ui.distFolder}`);
-    console.log(`  Content path: ${config.content.contentPath}`);
-    console.log(`  Assets path: ${config.content.assetsPath}`);
     console.log();
   }
 }

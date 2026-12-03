@@ -1,6 +1,15 @@
 import { MakeWaldeAdmin, CredentialsProvider } from '@walde.ai/sdk';
 import { IContentPresenter } from '@/cli/domain/ports/presenters/i-content-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
+import { ResolveContentLocale } from './resolve-content-locale';
+
+export interface CommandPushAllOptions {
+  siteId: string;
+  contentPath: string;
+  noCacheInvalidation?: boolean;
+  /** The `--locale` flag; absent, the site's primary language (else `en-us`) publishes every file. */
+  locale?: string;
+}
 
 /**
  * Command interactor for push all content operation
@@ -12,7 +21,7 @@ export class CommandPushAll {
     private readonly configLoader: ILoadConfig
   ) {}
 
-  async execute(siteId: string, contentPath: string, noCacheInvalidation?: boolean): Promise<void> {
+  async execute(options: CommandPushAllOptions): Promise<void> {
     try {
       const config = await this.configLoader.execute();
       const walde = MakeWaldeAdmin({ 
@@ -22,6 +31,14 @@ export class CommandPushAll {
         region: config.settings.region,
         s3ClientFactory: config.s3ClientFactory
       });
+
+      // The flag, else the site's primary language, else the default; a
+      // failed site read degrades to the default with a warning.
+      const resolved = await new ResolveContentLocale(walde).execute({ flagLocale: options.locale, siteId: options.siteId });
+      if (resolved.warning !== null) {
+        this.presenter.showWarning(resolved.warning);
+      }
+      this.presenter.showPublishingLocale(resolved.locale, resolved.source);
 
       let successCount = 0;
       let errorCount = 0;
@@ -44,8 +61,9 @@ export class CommandPushAll {
         }
       };
 
-      const iterator = walde.site({ id: siteId }).uploadContentsFromFolder({ 
-        path: contentPath,
+      const iterator = walde.site({ id: options.siteId }).uploadContentsFromFolder({ 
+        path: options.contentPath,
+        locale: resolved.locale,
         onProgress
       });
 
@@ -54,8 +72,8 @@ export class CommandPushAll {
       this.presenter.stopProgress();
       this.presenter.showPushSummary(successCount, errorCount);
 
-      if (!noCacheInvalidation) {
-        const invalidationResult = await walde.site({ id: siteId })
+      if (!options.noCacheInvalidation) {
+        const invalidationResult = await walde.site({ id: options.siteId })
           .invalidateCache()
           .resolve();
 

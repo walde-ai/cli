@@ -5,6 +5,7 @@ import { ResolveTarget } from '@/cli/domain/interactors/resolve-target';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ICloudDependencyInstaller } from '@/cli/domain/ports/out/cloud-dependency-installer';
+import { commandFailureError } from '@/cli/domain/utils/command-failure';
 import { resolve } from 'path';
 
 export interface CommandPushOptions {
@@ -15,7 +16,12 @@ export interface CommandPushOptions {
 
 /**
  * Command interactor for the unified push command.
- * Orchestrates: build → push UI → push content → push assets → invalidate cache
+ * Orchestrates: install cloud deps (if a cloud package exists) → build UI →
+ * push UI → invalidate cache → push cloud APIs (if cloud APIs exist).
+ *
+ * There is no content and no asset folder step: the project repository
+ * carries no content folder, and content and assets are managed through the
+ * platform's write surface (the hub, the CLI publish commands, or the SDK).
  */
 export class CommandPush {
   constructor(
@@ -42,14 +48,34 @@ export class CommandPush {
       s3ClientFactory: config.s3ClientFactory
     });
 
+    // The cloud package dependencies must be installed before the UI build
+    // runs. A UI type-checked by `vue-tsc` imports its cloud API contracts
+    // (`import type { ... } from '../cloud/src/contracts/...'`), and those
+    // contract files import their schema library (zod), which resolves from
+    // the cloud package's own node_modules. On a fresh clone (e.g. the
+    // Fargate deploy task) that directory does not exist until this install
+    // runs, so building first fails with `error TS2307: Cannot find module
+    // 'zod'` and nothing is deployed (gamma deploy failure 2026-08-29).
+    const cloudPackagePath = resolve(rootPath, 'dev/cloud');
+    const hasCloudPackage = existsSync(resolve(cloudPackagePath, 'package.json'));
+    if (hasCloudPackage) {
+      await this.runStep('Installing cloud dependencies...', async () => {
+        await this.cloudDependencyInstaller.install({ cloudDirectory: cloudPackagePath });
+      });
+    }
+
     if (workspaceConfig.ui.buildCommand !== null) {
       const buildCommand = workspaceConfig.ui.buildCommand;
       const buildCwd = resolve(rootPath, workspaceConfig.ui.workingDirectory);
       await this.runStep('Building UI...', async () => {
-        execSync(buildCommand, {
-          cwd: buildCwd,
-          stdio: 'pipe'
-        });
+        try {
+          execSync(buildCommand, {
+            cwd: buildCwd,
+            stdio: 'pipe'
+          });
+        } catch (error) {
+          throw commandFailureError(error, buildCommand);
+        }
       });
     }
 
@@ -62,30 +88,6 @@ export class CommandPush {
         throw result.unwrapErr();
       }
     });
-
-    const contentPath = resolve(rootPath, workspaceConfig.content.contentPath);
-    if (existsSync(contentPath)) {
-      await this.runStep('Pushing content...', async () => {
-        const result = await walde.site({ id: siteId })
-          .uploadContentsFromFolder({ path: contentPath })
-          .resolve();
-        if (result.isErr()) {
-          throw result.unwrapErr();
-        }
-      });
-    }
-
-    const assetsPath = resolve(rootPath, workspaceConfig.content.assetsPath);
-    if (existsSync(assetsPath)) {
-      await this.runStep('Pushing assets...', async () => {
-        const result = await walde.site({ id: siteId })
-          .uploadAssetsFromFolder({ path: assetsPath })
-          .resolve();
-        if (result.isErr()) {
-          throw result.unwrapErr();
-        }
-      });
-    }
 
     if (!options.noCacheInvalidation) {
       await this.runStep('Invalidating cache...', async () => {
@@ -100,10 +102,9 @@ export class CommandPush {
 
     const cloudApisPath = resolve(rootPath, 'dev/cloud/src/apis');
     if (existsSync(cloudApisPath)) {
-      await this.runStep('Installing cloud dependencies...', async () => {
-        await this.cloudDependencyInstaller.install({ cloudApisDirectory: cloudApisPath });
-      });
-
+      // The cloud package dependencies were already installed at the top of
+      // this execute (they must exist before the UI build); the push only
+      // bundles and uploads the handlers.
       await this.runStep('Pushing cloud APIs...', async () => {
         const result = await walde.site({ id: siteId })
           .cloud()

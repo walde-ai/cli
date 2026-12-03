@@ -85,9 +85,10 @@ export class PresenterFactory {
   public static createAssetPresenter(): IAssetPresenter {
     const spinner = new DefaultSpinnerComponent();
     const progress = new DefaultProgressComponent();
+    const prompt = new DefaultPromptComponent();
     const config = DefaultPresenterConfig;
 
-    return new AssetPresenterV1(spinner, progress, config);
+    return new AssetPresenterV1(spinner, progress, prompt, config);
   }
 
   /**

@@ -1,5 +1,6 @@
 import Table from 'cli-table3';
-import { IContentPresenter } from '@/cli/domain/ports/presenters/i-content-presenter';
+import { IContentPresenter, RestoredContentView } from '@/cli/domain/ports/presenters/i-content-presenter';
+import { describeContentLocaleSource, type ContentLocaleSource } from '@/cli/domain/interactors/resolve-content-locale';
 import { ISpinnerComponent } from '@/cli/domain/ports/presenters/components/i-spinner-component';
 import { IProgressComponent } from '@/cli/domain/ports/presenters/components/i-progress-component';
 import { PresenterConfig } from '@/cli/domain/ports/presenters/presenter-config';
@@ -10,6 +11,23 @@ import { CliTheme } from './cli-theme';
  * Content presenter V1 implementation
  */
 export class ContentPresenterV1 implements IContentPresenter {
+  public showPublished(contentId: string, key: string): void {
+    console.log(`✓ Published content '${key}' (id: ${contentId})`);
+  }
+
+  public showDeleted(contentId: string): void {
+    console.log(`✓ Content ${contentId} deleted — restore it with: walde content restore ${contentId}`);
+  }
+
+  public showRestored(content: RestoredContentView): void {
+    console.log(`✓ Restored content '${content.key}' (id: ${content.id})`);
+    console.log(`  Name: ${content.name}`);
+    console.log(`  State: ${content.state}`);
+  }
+
+  public showPublishingLocale(locale: string, source: ContentLocaleSource): void {
+    console.log(CliTheme.soft(`Publishing locale: ${locale} ${describeContentLocaleSource(source)}`));
+  }
   private failedFiles: Array<{ file: string; error: string }> = [];
   private currentProgress = { current: 0, total: 0 };
 
@@ -180,6 +198,8 @@ export class ContentPresenterV1 implements IContentPresenter {
    */
   public showError(message: string): void {
     console.error(CliTheme.error(`✗ Error: ${message}`));
+    // A reported error is a failed command, as the format presenter does.
+    process.exitCode = 1;
   }
 
   /**

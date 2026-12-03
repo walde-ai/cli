@@ -1,4 +1,4 @@
-import { MakeWaldeAdmin, CredentialsProvider, CustomDomainStatus, CustomDomain } from '@walde.ai/sdk';
+import { MakeWaldeAdmin, CredentialsProvider, CustomDomainStatus, CustomDomain, CertificateAssociation } from '@walde.ai/sdk';
 import { ISitePresenter } from '@/cli/domain/ports/presenters/i-site-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 
@@ -30,14 +30,15 @@ export class CommandSiteAssociateCertificates {
       this.presenter.stopLoading();
 
       if (result.isOk()) {
-        const site = result.unwrap();
+        const outcome = result.unwrap();
+        const site = outcome.site;
         const allVerified = site.customDomains.length > 0 &&
           site.customDomains.every((cd: CustomDomain) => cd.status === CustomDomainStatus.VERIFIED);
 
         if (allVerified) {
           this.presenter.presentCertificateAssociationSuccess();
         } else {
-          this.presenter.presentCertificateAssociationPartial(site);
+          this.presenter.presentCertificateAssociationPartial(site, outcome.certificateAssociations);
         }
       } else {
         this.presenter.presentError(result.unwrapErr());

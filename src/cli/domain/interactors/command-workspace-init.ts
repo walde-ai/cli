@@ -50,7 +50,8 @@ export class CommandWorkspaceInit {
 
   /**
    * Fast local path: project ID supplied directly, no backend interaction.
-   * Uses default UI/content layout and scaffolds immediately.
+   * Uses the default UI layout and scaffolds immediately. The configuration
+   * concerns the UI only: there is no content block to configure.
    */
   private async initWithProjectId(
     workspacePath: string,
@@ -59,8 +60,7 @@ export class CommandWorkspaceInit {
   ): Promise<void> {
     const workspaceConfig = new ProjectWorkspaceConfig(
       projectId,
-      { buildCommand: null, workingDirectory: './dev/ui', distFolder: 'dist' },
-      { contentPath: 'content/content', assetsPath: 'content/assets' }
+      { buildCommand: null, workingDirectory: './dev/ui', distFolder: 'dist' }
     );
 
     this.presenter.presentInitSummary(workspaceConfig);
@@ -85,8 +85,7 @@ export class CommandWorkspaceInit {
     const result = await walde.workspace().init({
       targetPath: workspacePath,
       projectId,
-      ui: { buildCommand: null, workingDirectory: './dev/ui', distFolder: 'dist' },
-      content: { contentPath: 'content/content', assetsPath: 'content/assets' }
+      ui: { buildCommand: null, workingDirectory: './dev/ui', distFolder: 'dist' }
     }).resolve();
 
     if (result.isErr()) {
@@ -98,7 +97,7 @@ export class CommandWorkspaceInit {
 
   /**
    * Remote path: no project ID given, reads walde.json, polls backend until
-   * ACTIVE, then prompts for UI/content configuration.
+   * ACTIVE, then prompts for the UI configuration only.
    */
   private async initFromRemote(workspacePath: string, repo: FileWorkspaceConfigRepo): Promise<void> {
     const minimal = await repo.loadMinimal(workspacePath);
@@ -118,13 +117,10 @@ export class CommandWorkspaceInit {
     const buildCommand = await this.presenter.requestBuildCommand('npm run build');
     const workingDirectory = await this.presenter.requestWorkingDirectory('./dev/ui');
     const distFolder = await this.presenter.requestDistFolder('dist');
-    const contentPath = await this.presenter.requestContentPath('content/content');
-    const assetsPath = await this.presenter.requestAssetsPath('content/assets');
 
     const workspaceConfig = new ProjectWorkspaceConfig(
       projectId,
-      { buildCommand, workingDirectory, distFolder },
-      { contentPath, assetsPath }
+      { buildCommand, workingDirectory, distFolder }
     );
 
     this.presenter.presentInitSummary(workspaceConfig);
@@ -138,8 +134,7 @@ export class CommandWorkspaceInit {
     const result = await walde.workspace().init({
       targetPath: workspacePath,
       projectId,
-      ui: { buildCommand, workingDirectory, distFolder },
-      content: { contentPath, assetsPath }
+      ui: { buildCommand, workingDirectory, distFolder }
     }).resolve();
 
     if (result.isErr()) {

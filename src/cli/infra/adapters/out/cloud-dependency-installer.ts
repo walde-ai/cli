@@ -3,6 +3,7 @@ import { existsSync } from 'fs';
 import path from 'path';
 
 import { UserError } from '@/cli/domain/exceptions';
+import { commandFailureError } from '@/cli/domain/utils/command-failure';
 import {
   ICloudDependencyInstaller,
   InstallCloudDependenciesInput,
@@ -10,15 +11,19 @@ import {
 
 export class CloudDependencyInstaller implements ICloudDependencyInstaller {
   async install(input: InstallCloudDependenciesInput): Promise<void> {
-    const packageDir = this.findNearestPackageDir(input.cloudApisDirectory);
+    const packageDir = this.findNearestPackageDir(input.cloudDirectory);
     const command = existsSync(path.join(packageDir, 'package-lock.json'))
       ? 'npm ci'
       : 'npm install';
 
-    execSync(command, {
-      cwd: packageDir,
-      stdio: 'pipe',
-    });
+    try {
+      execSync(command, {
+        cwd: packageDir,
+        stdio: 'pipe',
+      });
+    } catch (error) {
+      throw commandFailureError(error, command);
+    }
   }
 
   private findNearestPackageDir(fromDirectory: string): string {
