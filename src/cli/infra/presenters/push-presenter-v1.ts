@@ -17,6 +17,16 @@ export class PushPresenterV1 implements IPushPresenter {
     process.stdout.write(`\r${CliTheme.accent('✓')} ${this.currentLabel} ${CliTheme.soft(`(${seconds}s)`)}\n`);
   }
 
+  public presentStepInfo(text: string): void {
+    for (const line of text.split('\n')) {
+      process.stdout.write(`  ${line}\n`);
+    }
+  }
+
+  public presentStepWarning(warning: string): void {
+    process.stdout.write(`${CliTheme.soft(`  ! ${warning}`)}\n`);
+  }
+
   public failStep(error: Error): void {
     process.stdout.write(`\r${CliTheme.error('✗')} ${this.currentLabel} ${CliTheme.error(error.message)}\n`);
   }

@@ -16,6 +16,11 @@ import { createProjectCommandGroup } from './project/index';
 import { createBriefCommandGroup } from './brief/index';
 import { createKbCommandGroup } from './kb/index';
 import { createApiCommandGroup } from './api/index';
+import { createTaskCommandGroup } from './task/index';
+import { createStoreCommandGroup } from './store/index';
+import { createUserPoolCommandGroup } from './user-pool/index';
+import { createUserCommand } from './user/index';
+import { createEnvCommandGroup } from './env/index';
 import { createDevCommandGroup } from './dev/index';
 import { createCloudCommandGroup } from './cloud/index';
 import { DependencyFactory } from '@/cli/infra/factories/dependency-factory';
@@ -52,6 +57,11 @@ export function createProgram(factory: DependencyFactory): Command {
   program.addCommand(withCommonOptions(createBriefCommandGroup(factory.createBriefCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createKbCommandGroup(factory.createKbCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createApiCommandGroup(factory.createApiCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createTaskCommandGroup(factory.createTaskCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createStoreCommandGroup(factory.createStoreCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createUserPoolCommandGroup(factory.createUserPoolCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createUserCommand(factory.createUserCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createEnvCommandGroup(factory.createEnvCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createDevCommandGroup(factory.createDevCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createCloudCommandGroup(factory.createCloudCommandGroupDependencies())));
 

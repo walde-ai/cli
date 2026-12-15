@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 
 import { CommandDevStart } from '@/cli/domain/interactors/command-dev-start';
+import { ICloudTypeChecker } from '@/cli/domain/ports/out/cloud-type-checker';
 import { ProcessSpawner } from '@/cli/domain/ports/out/process-spawner';
 import { WorkspaceRootResolver } from '@/cli/domain/ports/out/workspace-root-resolver';
 import { Runtime } from '@/cli/infra/runtime';
@@ -8,6 +9,7 @@ import { Runtime } from '@/cli/infra/runtime';
 export type DevStartDependencies = {
   workspaceRootResolver: WorkspaceRootResolver;
   processSpawner: ProcessSpawner;
+  cloudTypeChecker: ICloudTypeChecker;
 };
 
 export function createDevStartCommand(deps: DevStartDependencies): Command {
@@ -26,7 +28,7 @@ export function createDevStartCommand(deps: DevStartDependencies): Command {
 export async function executeDevStart(deps: DevStartDependencies, targetPath?: string): Promise<void> {
   const runtime = new Runtime();
   await runtime.run(async () => {
-    const interactor = new CommandDevStart(deps.workspaceRootResolver, deps.processSpawner);
+    const interactor = new CommandDevStart(deps.workspaceRootResolver, deps.processSpawner, deps.cloudTypeChecker);
     await interactor.execute({ path: targetPath });
   });
 }

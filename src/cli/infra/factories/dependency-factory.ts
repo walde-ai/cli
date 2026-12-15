@@ -15,6 +15,11 @@ import { BriefCommandGroupDependencies } from '@/cli/infra/commands/brief/index'
 import { KbCommandGroupDependencies } from '@/cli/infra/commands/kb/index';
 import { FormatCommandGroupDependencies } from '@/cli/infra/commands/format/index';
 import { ApiCommandGroupDependencies } from '@/cli/infra/commands/api/index';
+import { TaskCommandGroupDependencies } from '@/cli/infra/commands/task/index';
+import { StoreCommandGroupDependencies } from '@/cli/infra/commands/store/index';
+import { UserPoolCommandGroupDependencies } from '@/cli/infra/commands/user-pool/index';
+import { UserCommandGroupDependencies } from '@/cli/infra/commands/user/index';
+import { EnvCommandGroupDependencies } from '@/cli/infra/commands/env/index';
 import { DevCommandGroupDependencies } from '@/cli/infra/commands/dev/index';
 import { CloudCommandGroupDependencies } from '@/cli/infra/commands/cloud/index';
 
@@ -39,6 +44,11 @@ export interface DependencyFactory {
   createKbCommandGroupDependencies(): KbCommandGroupDependencies;
   createFormatCommandGroupDependencies(): FormatCommandGroupDependencies;
   createApiCommandGroupDependencies(): ApiCommandGroupDependencies;
+  createTaskCommandGroupDependencies(): TaskCommandGroupDependencies;
+  createStoreCommandGroupDependencies(): StoreCommandGroupDependencies;
+  createUserPoolCommandGroupDependencies(): UserPoolCommandGroupDependencies;
+  createUserCommandGroupDependencies(): UserCommandGroupDependencies;
+  createEnvCommandGroupDependencies(): EnvCommandGroupDependencies;
   createDevCommandGroupDependencies(): DevCommandGroupDependencies;
   createCloudCommandGroupDependencies(): CloudCommandGroupDependencies;
 }

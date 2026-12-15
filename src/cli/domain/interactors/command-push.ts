@@ -1,10 +1,20 @@
 import { execSync } from 'child_process';
 import { existsSync } from 'fs';
-import { MakeWaldeAdmin, CredentialsProvider, ProjectWorkspaceConfig } from '@walde.ai/sdk';
+import {
+  MakeWaldeAdmin,
+  MakeWaldeWorkspace,
+  CredentialsProvider,
+  ProjectWorkspaceConfig,
+  renderAuthSummary,
+  type CloudApiAuthSummary,
+} from '@walde.ai/sdk';
 import { ResolveTarget } from '@/cli/domain/interactors/resolve-target';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ICloudDependencyInstaller } from '@/cli/domain/ports/out/cloud-dependency-installer';
+import { ICloudTypeChecker } from '@/cli/domain/ports/out/cloud-type-checker';
+import { CheckCloudCode } from '@/cli/domain/interactors/check-cloud-code';
+import { checkEnvLocalGitTracked } from '@/cli/domain/interactors/local-env-file-checks';
 import { commandFailureError } from '@/cli/domain/utils/command-failure';
 import { resolve } from 'path';
 
@@ -17,20 +27,26 @@ export interface CommandPushOptions {
 /**
  * Command interactor for the unified push command.
  * Orchestrates: install cloud deps (if a cloud package exists) → build UI →
- * push UI → invalidate cache → push cloud APIs (if cloud APIs exist).
+ * push UI → invalidate cache → push the cloud code (if the APIs or the stores
+ * directory exists).
  *
  * There is no content and no asset folder step: the project repository
  * carries no content folder, and content and assets are managed through the
  * platform's write surface (the hub, the CLI publish commands, or the SDK).
  */
 export class CommandPush {
+  private readonly checkCloudCode: CheckCloudCode;
+
   constructor(
     private readonly resolveTarget: ResolveTarget,
     private readonly presenter: IPushPresenter,
     private readonly credentialsProvider: CredentialsProvider,
     private readonly configLoader: ILoadConfig,
-    private readonly cloudDependencyInstaller: ICloudDependencyInstaller
-  ) {}
+    private readonly cloudDependencyInstaller: ICloudDependencyInstaller,
+    cloudTypeChecker: ICloudTypeChecker,
+  ) {
+    this.checkCloudCode = new CheckCloudCode(cloudTypeChecker);
+  }
 
   async execute(workspaceConfig: ProjectWorkspaceConfig, rootPath: string, options: CommandPushOptions): Promise<void> {
     const { siteId } = await this.resolveTarget.execute({
@@ -61,6 +77,18 @@ export class CommandPush {
     if (hasCloudPackage) {
       await this.runStep('Installing cloud dependencies...', async () => {
         await this.cloudDependencyInstaller.install({ cloudDirectory: cloudPackagePath });
+      });
+      await this.runStep('Syncing user pool registries...', async () => {
+        const synced = await MakeWaldeWorkspace().userPools({ path: rootPath }).sync().resolve();
+        if (synced.isErr()) {
+          throw synced.unwrapErr();
+        }
+      });
+      await this.runStep('Type-checking cloud code...', async () => {
+        await this.checkCloudCode.execute({
+          workspaceRoot: rootPath,
+          cloudDirectory: cloudPackagePath,
+        });
       });
     }
 
@@ -100,22 +128,60 @@ export class CommandPush {
       });
     }
 
+    // The cloud code is the last step: the tasks of dev/cloud/src/tasks and
+    // dev/cloud/src/apis alongside the stores of dev/cloud/src/stores travel
+    // in one push, and a project needs any of the three directories to have it.
+    // The stores directory is always passed, existing or not; a missing
+    // directory means no stores.
+    const cloudTasksPath = resolve(rootPath, 'dev/cloud/src/tasks');
     const cloudApisPath = resolve(rootPath, 'dev/cloud/src/apis');
-    if (existsSync(cloudApisPath)) {
+    const cloudStoresPath = resolve(rootPath, 'dev/cloud/src/stores');
+    const cloudUserPoolsPath = resolve(rootPath, 'dev/cloud/src/user-pools');
+    if (
+      existsSync(cloudTasksPath) ||
+      existsSync(cloudApisPath) ||
+      existsSync(cloudStoresPath) ||
+      existsSync(cloudUserPoolsPath)
+    ) {
+      const trackedWarning = checkEnvLocalGitTracked(rootPath);
+      if (trackedWarning !== null) {
+        this.presenter.presentStepWarning(trackedWarning);
+      }
       // The cloud package dependencies were already installed at the top of
       // this execute (they must exist before the UI build); the push only
-      // bundles and uploads the handlers.
-      await this.runStep('Pushing cloud APIs...', async () => {
+      // reads the declarations, bundles the tasks and uploads them.
+      let warnings: string[] = [];
+      let unconfiguredRequired: string[] = [];
+      let authSummary: CloudApiAuthSummary | undefined;
+      await this.runStep('Pushing cloud code...', async () => {
         const result = await walde.site({ id: siteId })
           .cloud()
-          .api()
-          .directory({ path: cloudApisPath })
+          .tasks()
+          .directories({ tasks: [cloudTasksPath, cloudApisPath], stores: cloudStoresPath, userPools: cloudUserPoolsPath })
           .push()
           .resolve();
         if (result.isErr()) {
           throw result.unwrapErr();
         }
+        const deployed = result.unwrap();
+        warnings = deployed.warnings ?? [];
+        unconfiguredRequired = deployed.unconfiguredRequired ?? [];
+        authSummary = deployed.authSummary;
       });
+      if (authSummary !== undefined) {
+        const renderedSummary = renderAuthSummary(authSummary);
+        if (renderedSummary.length > 0) {
+          this.presenter.presentStepInfo(renderedSummary);
+        }
+      }
+      for (const warning of warnings) {
+        this.presenter.presentStepWarning(warning);
+      }
+      for (const name of unconfiguredRequired) {
+        this.presenter.presentStepWarning(
+          `Required configuration without a value: ${name}. Its task answers an error until you set it: walde env set ${name}`,
+        );
+      }
     }
   }
 

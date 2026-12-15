@@ -7,12 +7,14 @@ import { Runtime } from '@/cli/infra/runtime';
 import { UserError } from '@/cli/domain/exceptions';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ICloudDependencyInstaller } from '@/cli/domain/ports/out/cloud-dependency-installer';
+import { ICloudTypeChecker } from '@/cli/domain/ports/out/cloud-type-checker';
 
 export type PushCommandDependencies = {
   credentialsProvider: CredentialsProvider;
   configLoader: ILoadConfig;
   projectRepository: IProjectRepository;
   cloudDependencyInstaller: ICloudDependencyInstaller;
+  cloudTypeChecker: ICloudTypeChecker;
 };
 
 /**
@@ -55,7 +57,8 @@ async function executePush(
       presenter,
       deps.credentialsProvider,
       deps.configLoader,
-      deps.cloudDependencyInstaller
+      deps.cloudDependencyInstaller,
+      deps.cloudTypeChecker,
     );
 
     await commandPush.execute(workspaceConfig, rootPath, {

@@ -1,6 +1,6 @@
 import * as path from 'path';
 
-import { MakeWaldeWorkspace, FileWorkspaceConfigRepo } from '@walde.ai/sdk';
+import { FileWorkspaceConfigRepo, MakeWaldeWorkspace } from '@walde.ai/sdk';
 import { UserError } from '@/cli/domain/exceptions';
 
 export interface CommandApiCreateOptions {
@@ -11,11 +11,11 @@ export interface CommandApiCreateOptions {
 }
 
 /**
- * Command interactor for `walde api create --name <Name>`.
+ * Legacy command interactor for `walde api create --name <Name>`.
  *
- * Resolves the workspace root from the nearest walde.json and delegates all
- * file creation to MakeWaldeWorkspace().scaffoldApi(...). No file logic lives
- * in this interactor.
+ * Delegates to `MakeWaldeWorkspace().scaffoldApi(...)` (which delegates to
+ * `ScaffoldTask` with smart directory selection: writes to `dev/cloud/src/apis/`
+ * when `apis/` exists and `tasks/` does not, otherwise `dev/cloud/src/tasks/`).
  */
 export class CommandApiCreate {
   async execute(options: CommandApiCreateOptions): Promise<void> {
@@ -29,13 +29,11 @@ export class CommandApiCreate {
       throw new UserError(result.unwrapErr());
     }
 
-    const kebab = this.toKebab(options.name);
-    const camel = options.name.charAt(0).toLowerCase() + options.name.slice(1);
-
-    console.log(`✓ Created API '${options.name}'`);
-    console.log(`  Handler:   dev/cloud/src/apis/${kebab}.ts`);
-    console.log(`  Contracts: dev/cloud/src/contracts/${kebab}.ts`);
-    console.log(`  Registry updated with key: ${camel}`);
+    const created = result.unwrap();
+    console.log(`✓ Created API '${created.className}'`);
+    console.log(`  Handler:   dev/cloud/src/${created.directory}/${created.kebab}.ts`);
+    console.log(`  Contracts: dev/cloud/src/contracts/${created.kebab}.ts`);
+    console.log(`  Registry updated with key: ${created.camel}`);
   }
 
   private async resolveTargetPath(explicitPath?: string): Promise<string> {
@@ -49,16 +47,10 @@ export class CommandApiCreate {
     if (!found) {
       throw new UserError(
         'No walde.json found in current directory or any parent directory. ' +
-          'Run `walde init` first or pass --target-path.'
+          'Run `walde init` first or pass --target-path.',
       );
     }
 
     return found.rootPath;
-  }
-
-  private toKebab(pascal: string): string {
-    return pascal
-      .replace(/([A-Z])/g, (match, char, offset) => (offset === 0 ? char.toLowerCase() : `-${char.toLowerCase()}`))
-      .replace(/^-/, '');
   }
 }

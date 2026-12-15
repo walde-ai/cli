@@ -1,13 +1,15 @@
-import { resolve } from 'path';
+import { existsSync } from 'fs';
+import { dirname, resolve } from 'path';
 import { stat } from 'fs/promises';
 
-import { CredentialsProvider, MakeWaldeAdmin, ProjectWorkspaceConfig } from '@walde.ai/sdk';
+import { CredentialsProvider, FileWorkspaceConfigRepo, ProjectWorkspaceConfig } from '@walde.ai/sdk';
 import { ResolveTarget } from './resolve-target';
+import { CommandCloudPush } from './command-cloud-push';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ICloudDependencyInstaller } from '@/cli/domain/ports/out/cloud-dependency-installer';
+import { ICloudTypeChecker } from '@/cli/domain/ports/out/cloud-type-checker';
 import { UserError } from '@/cli/domain/exceptions';
-import { FileWorkspaceConfigRepo } from '@walde.ai/sdk';
 
 export interface CommandCloudApiPushOptions {
   path?: string;
@@ -16,16 +18,33 @@ export interface CommandCloudApiPushOptions {
 }
 
 /**
- * Command interactor for cloud API pushes.
+ * Legacy command interactor for `walde cloud api push`.
+ *
+ * Delegates to `CommandCloudPush`. When `--path` is passed, treats it as a
+ * single task/API directory and resolves its sibling `stores` directory. When
+ * `--path` is omitted, scans both `dev/cloud/src/tasks` and `dev/cloud/src/apis`
+ * (verifying at least one exists) alongside `dev/cloud/src/stores`.
  */
 export class CommandCloudApiPush {
+  private readonly cloudPush: CommandCloudPush;
+
   constructor(
-    private readonly resolveTarget: ResolveTarget,
-    private readonly presenter: IPushPresenter,
-    private readonly credentialsProvider: CredentialsProvider,
-    private readonly configLoader: ILoadConfig,
-    private readonly cloudDependencyInstaller: ICloudDependencyInstaller
-  ) {}
+    resolveTarget: ResolveTarget,
+    presenter: IPushPresenter,
+    credentialsProvider: CredentialsProvider,
+    configLoader: ILoadConfig,
+    cloudDependencyInstaller: ICloudDependencyInstaller,
+    cloudTypeChecker: ICloudTypeChecker,
+  ) {
+    this.cloudPush = new CommandCloudPush(
+      resolveTarget,
+      presenter,
+      credentialsProvider,
+      configLoader,
+      cloudDependencyInstaller,
+      cloudTypeChecker,
+    );
+  }
 
   async execute(options: CommandCloudApiPushOptions): Promise<void> {
     const workspaceConfigRepo = new FileWorkspaceConfigRepo();
@@ -38,55 +57,54 @@ export class CommandCloudApiPush {
     await this.executeResolved(workspaceResult.config, workspaceResult.rootPath, options);
   }
 
-  async executeResolved(workspaceConfig: ProjectWorkspaceConfig, rootPath: string, options: CommandCloudApiPushOptions): Promise<void> {
-    const cloudApisPath = resolve(rootPath, options.path ?? 'dev/cloud/src/apis');
-    const stats = await stat(cloudApisPath);
-    if (!stats.isDirectory()) {
-      throw new UserError(`Cloud API path ${cloudApisPath} is not a directory`);
-    }
-
-    const { siteId } = await this.resolveTarget.execute({
-      siteIdOption: options.siteId,
-      targetOption: options.target,
-      workspaceConfig,
-    });
-
-    const config = await this.configLoader.execute();
-    const walde = MakeWaldeAdmin({
-      credentialsProvider: this.credentialsProvider,
-      endpoint: config.settings.endpoint,
-      clientId: config.settings.clientId,
-      region: config.settings.region,
-      s3ClientFactory: config.s3ClientFactory,
-    });
-
-    await this.runStep('Installing cloud dependencies...', async () => {
-      await this.cloudDependencyInstaller.install({ cloudDirectory: cloudApisPath });
-    });
-
-    await this.runStep('Pushing cloud APIs...', async () => {
-      const result = await walde.site({ id: siteId })
-        .cloud()
-        .api()
-        .directory({ path: cloudApisPath })
-        .push()
-        .resolve();
-
-      if (result.isErr()) {
-        throw result.unwrapErr();
+  async executeResolved(
+    workspaceConfig: ProjectWorkspaceConfig,
+    rootPath: string,
+    options: CommandCloudApiPushOptions,
+  ): Promise<void> {
+    if (options.path !== undefined) {
+      const explicitDir = resolve(rootPath, options.path);
+      const stats = await stat(explicitDir);
+      if (!stats.isDirectory()) {
+        throw new UserError(`Cloud API path ${explicitDir} is not a directory`);
       }
-    });
-  }
-
-  private async runStep(label: string, action: () => Promise<void> | void): Promise<void> {
-    this.presenter.startStep(label);
-    const startTime = Date.now();
-    try {
-      await action();
-      this.presenter.completeStep(Date.now() - startTime);
-    } catch (error) {
-      this.presenter.failStep(error instanceof Error ? error : new Error(String(error)));
-      throw error;
+      await this.cloudPush.executeDirectories({
+        workspaceConfig,
+        rootPath,
+        taskDirectories: [explicitDir],
+        storesDirectory: resolve(dirname(explicitDir), 'stores'),
+        userPoolsDirectory: resolve(dirname(explicitDir), 'user-pools'),
+        cloudDependencyDirectory: explicitDir,
+        stepLabel: 'Pushing cloud APIs...',
+        siteId: options.siteId,
+        target: options.target,
+      });
+      return;
     }
+
+    const cloudTasksPath = resolve(rootPath, 'dev/cloud/src/tasks');
+    const cloudApisPath = resolve(rootPath, 'dev/cloud/src/apis');
+    const cloudStoresPath = resolve(rootPath, 'dev/cloud/src/stores');
+    const cloudUserPoolsPath = resolve(rootPath, 'dev/cloud/src/user-pools');
+
+    if (!existsSync(cloudTasksPath) && !existsSync(cloudApisPath)) {
+      throw new UserError(
+        `Neither ${cloudTasksPath} nor ${cloudApisPath} exists. Create a task first with "walde task create".`,
+      );
+    }
+
+    const cloudDependencyDirectory = existsSync(cloudTasksPath) ? cloudTasksPath : cloudApisPath;
+
+    await this.cloudPush.executeDirectories({
+      workspaceConfig,
+      rootPath,
+      taskDirectories: [cloudTasksPath, cloudApisPath],
+      storesDirectory: cloudStoresPath,
+      userPoolsDirectory: cloudUserPoolsPath,
+      cloudDependencyDirectory,
+      stepLabel: 'Pushing cloud APIs...',
+      siteId: options.siteId,
+      target: options.target,
+    });
   }
 }

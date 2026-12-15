@@ -9,6 +9,9 @@ import { IProjectPresenter } from '@/cli/domain/ports/presenters/i-project-prese
 import { IBriefPresenter } from '@/cli/domain/ports/presenters/i-brief-presenter';
 import { IKnowledgeBasePresenter } from '@/cli/domain/ports/presenters/i-knowledge-base-presenter';
 import { IFormatPresenter } from '@/cli/domain/ports/presenters/i-format-presenter';
+import { IStorePresenter } from '@/cli/domain/ports/presenters/i-store-presenter';
+import { IEnvPresenter } from '@/cli/domain/ports/presenters/i-env-presenter';
+import { IUserPresenter } from '@/cli/domain/ports/presenters/i-user-presenter';
 import { ICredentialsPresenterV1 } from '@/cli/domain/ports/presenters/i-credentials-presenter-v1';
 import { IFrontendManifestPresenter } from '@/cli/domain/ports/presenters/i-frontend-manifest-presenter';
 import { IFrontendContentPresenter } from '@/cli/domain/ports/presenters/i-frontend-content-presenter';
@@ -23,6 +26,9 @@ import { ProjectPresenterV1 } from './project-presenter-v1';
 import { BriefPresenterV1 } from './brief-presenter-v1';
 import { KnowledgeBasePresenterV1 } from './knowledge-base-presenter-v1';
 import { FormatPresenterV1 } from './format-presenter-v1';
+import { StorePresenterV1 } from './store-presenter-v1';
+import { EnvPresenterV1 } from './env-presenter-v1';
+import { UserPresenterV1 } from './user-presenter-v1';
 import { CredentialsPresenterV1 } from './credentials-presenter-v1';
 import { FrontendManifestPresenterV1 } from './frontend-manifest-presenter-v1';
 import { FrontendContentPresenterV1 } from './frontend-content-presenter-v1';
@@ -152,6 +158,30 @@ export class PresenterFactory {
     const config = DefaultPresenterConfig;
 
     return new FormatPresenterV1(spinner, prompt, config);
+  }
+
+  /**
+   * Create store presenter
+   */
+  public static createStorePresenter(): IStorePresenter {
+    const prompt = new DefaultPromptComponent();
+    return new StorePresenterV1(prompt);
+  }
+
+  /**
+   * Create environment presenter
+   */
+  public static createEnvPresenter(): IEnvPresenter {
+    const prompt = new DefaultPromptComponent();
+    return new EnvPresenterV1(prompt);
+  }
+
+  /**
+   * Create user administration presenter
+   */
+  public static createUserPresenter(): IUserPresenter {
+    const prompt = new DefaultPromptComponent();
+    return new UserPresenterV1(prompt);
   }
 
   /**

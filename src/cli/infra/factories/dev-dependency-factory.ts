@@ -17,6 +17,11 @@ import { BriefCommandGroupDependencies } from '@/cli/infra/commands/brief/index'
 import { KbCommandGroupDependencies } from '@/cli/infra/commands/kb/index';
 import { FormatCommandGroupDependencies } from '@/cli/infra/commands/format/index';
 import { ApiCommandGroupDependencies } from '@/cli/infra/commands/api/index';
+import { TaskCommandGroupDependencies } from '@/cli/infra/commands/task/index';
+import { StoreCommandGroupDependencies } from '@/cli/infra/commands/store/index';
+import { UserPoolCommandGroupDependencies } from '@/cli/infra/commands/user-pool/index';
+import { UserCommandGroupDependencies } from '@/cli/infra/commands/user/index';
+import { EnvCommandGroupDependencies } from '@/cli/infra/commands/env/index';
 import { DevCommandGroupDependencies } from '@/cli/infra/commands/dev/index';
 import { CloudCommandGroupDependencies } from '@/cli/infra/commands/cloud/index';
 import { MockCredentialsProvider } from '@/cli/infra/adapters/mock-credentials-provider';
@@ -24,7 +29,7 @@ import { PresenterFactory } from '@/cli/infra/presenters/presenter-factory';
 import { ICredentialsRepoFactory } from '@/cli/domain/ports/in/i-credentials-repo-factory';
 import { JWTCredentialParser } from '@/cli/infra/adapters/out/jwt-credential-parser';
 import { ApiProjectRepository } from '@/cli/infra/adapters/api-project-repository';
-import { NodeProcessSpawner, SdkWorkspaceRootResolver, CloudDependencyInstaller } from '@/cli/infra/adapters/out';
+import { NodeProcessSpawner, SdkWorkspaceRootResolver, CloudDependencyInstaller, TscCloudTypeChecker } from '@/cli/infra/adapters/out';
 
 export class DevDependencyFactory implements DependencyFactory {
   constructor(
@@ -253,6 +258,7 @@ export class DevDependencyFactory implements DependencyFactory {
         configLoader: this.createConfigLoader(),
         projectRepository: this.createProjectRepository(),
         cloudDependencyInstaller: new CloudDependencyInstaller(),
+        cloudTypeChecker: new TscCloudTypeChecker(new NodeProcessSpawner()),
       },
     };
   }
@@ -333,24 +339,88 @@ export class DevDependencyFactory implements DependencyFactory {
     };
   }
 
+  createTaskCommandGroupDependencies(): TaskCommandGroupDependencies {
+    return {
+      create: {},
+    };
+  }
+
+  createStoreCommandGroupDependencies(): StoreCommandGroupDependencies {
+    const browseDeps = {
+      credentialsProvider: this.createCredentialsProvider(),
+      configLoader: this.createConfigLoader(),
+      presenter: PresenterFactory.createStorePresenter(),
+      projectRepository: this.createProjectRepository(),
+    };
+    return {
+      create: {},
+      list: browseDeps,
+      scan: browseDeps,
+      get: browseDeps,
+      put: browseDeps,
+      delete: browseDeps,
+    };
+  }
+
+  createUserPoolCommandGroupDependencies(): UserPoolCommandGroupDependencies {
+    return {
+      create: {},
+      list: {
+        credentialsProvider: this.createCredentialsProvider(),
+        configLoader: this.createConfigLoader(),
+        projectRepository: this.createProjectRepository(),
+      },
+    };
+  }
+
+  createUserCommandGroupDependencies(): UserCommandGroupDependencies {
+    return {
+      credentialsProvider: this.createCredentialsProvider(),
+      configLoader: this.createConfigLoader(),
+      projectRepository: this.createProjectRepository(),
+      presenter: PresenterFactory.createUserPresenter(),
+    };
+  }
+
+  createEnvCommandGroupDependencies(): EnvCommandGroupDependencies {
+    const envDeps = {
+      credentialsProvider: this.createCredentialsProvider(),
+      configLoader: this.createConfigLoader(),
+      presenter: PresenterFactory.createEnvPresenter(),
+      projectRepository: this.createProjectRepository(),
+    };
+    return {
+      list: envDeps,
+      set: envDeps,
+      delete: envDeps,
+      propagate: envDeps,
+      rotateKey: envDeps,
+    };
+  }
+
   createDevCommandGroupDependencies(): DevCommandGroupDependencies {
+    const spawner = new NodeProcessSpawner();
     return {
       start: {
         workspaceRootResolver: new SdkWorkspaceRootResolver(),
-        processSpawner: new NodeProcessSpawner(),
+        processSpawner: spawner,
+        cloudTypeChecker: new TscCloudTypeChecker(spawner),
       },
     };
   }
 
   createCloudCommandGroupDependencies(): CloudCommandGroupDependencies {
+    const pushDeps = {
+      credentialsProvider: this.createCredentialsProvider(),
+      configLoader: this.createConfigLoader(),
+      projectRepository: this.createProjectRepository(),
+      cloudDependencyInstaller: new CloudDependencyInstaller(),
+      cloudTypeChecker: new TscCloudTypeChecker(new NodeProcessSpawner()),
+    };
     return {
+      push: pushDeps,
       api: {
-        push: {
-          credentialsProvider: this.createCredentialsProvider(),
-          configLoader: this.createConfigLoader(),
-          projectRepository: this.createProjectRepository(),
-          cloudDependencyInstaller: new CloudDependencyInstaller(),
-        },
+        push: pushDeps,
       },
     };
   }

@@ -1,8 +1,20 @@
 import * as path from 'path';
 import { createRequire } from 'module';
+import { readFile } from 'fs/promises';
 import { Readable } from 'stream';
 
+import { MakeWaldeWorkspace } from '@walde.ai/sdk';
 import { UserError } from '@/cli/domain/exceptions';
+import { CheckCloudCode, CloudCodeCheckError } from '@/cli/domain/interactors/check-cloud-code';
+import { gitignoreStoreWarning } from '@/cli/domain/interactors/gitignore-store-warning';
+import { viteProxyWarning } from '@/cli/domain/interactors/vite-proxy-warning';
+import {
+  checkEnvLocalGitTracked,
+  checkEnvLocalPermissions,
+  gitignoreEnvLocalWarning,
+  resolveLocalEnvFilePath,
+} from '@/cli/domain/interactors/local-env-file-checks';
+import type { ICloudTypeChecker } from '@/cli/domain/ports/out/cloud-type-checker';
 import { ProcessSpawner, SpawnedProcess } from '@/cli/domain/ports/out/process-spawner';
 import { WorkspaceRootResolver } from '@/cli/domain/ports/out/workspace-root-resolver';
 
@@ -12,16 +24,50 @@ export interface CommandDevStartOptions {
 
 type ProcessName = 'api' | 'ui';
 
+const GITIGNORE_FILE_NAME = '.gitignore';
+
 interface ProcessState {
   process: SpawnedProcess;
   exited: boolean;
 }
 
+const WATCH_STARTING_PATTERN = /Starting compilation in watch mode/i;
+const WATCH_CHANGE_PATTERN = /File change detected\./i;
+const WATCH_ZERO_ERRORS_PATTERN = /\bFound 0 errors\b/i;
+
+/**
+ * Filter applied to the background `tsc --watch` output under `walde dev`.
+ * Drops blank lines and watch status chatter ("Starting compilation",
+ * "File change detected", "Found 0 errors") while preserving every compiler
+ * error line and every nonzero `Found N errors` summary line.
+ */
+export function shouldEmitCloudWatchLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (trimmed.length === 0) {
+    return false;
+  }
+  if (WATCH_STARTING_PATTERN.test(trimmed)) {
+    return false;
+  }
+  if (WATCH_CHANGE_PATTERN.test(trimmed)) {
+    return false;
+  }
+  if (WATCH_ZERO_ERRORS_PATTERN.test(trimmed)) {
+    return false;
+  }
+  return true;
+}
+
 export class CommandDevStart {
+  private readonly checkCloudCode: CheckCloudCode;
+
   constructor(
     private readonly workspaceRootResolver: WorkspaceRootResolver,
-    private readonly processSpawner: ProcessSpawner
-  ) {}
+    private readonly processSpawner: ProcessSpawner,
+    private readonly cloudTypeChecker: ICloudTypeChecker,
+  ) {
+    this.checkCloudCode = new CheckCloudCode(cloudTypeChecker);
+  }
 
   async execute(options: CommandDevStartOptions): Promise<void> {
     const startPath = options.path ? path.resolve(options.path) : process.cwd();
@@ -35,10 +81,25 @@ export class CommandDevStart {
     }
 
     const workspaceRoot = workspace.rootPath;
+    const tasksDirectory = path.resolve(workspaceRoot, 'dev/cloud/src/tasks');
     const apisDirectory = path.resolve(workspaceRoot, 'dev/cloud/src/apis');
+    const storesDirectory = path.resolve(workspaceRoot, 'dev/cloud/src/stores');
+    const userPoolsDirectory = path.resolve(workspaceRoot, 'dev/cloud/src/user-pools');
+    // The local store and user pool data under `dev/cloud/.walde`,
+    // which the project's `.gitignore` must keep out of the repository.
+    const localStoreRoot = path.resolve(workspaceRoot, 'dev/cloud/.walde/stores');
+    const localUserPoolRoot = path.resolve(workspaceRoot, 'dev/cloud/.walde/user-pools');
+    const environmentFile = resolveLocalEnvFilePath(workspaceRoot);
     const devCloudDirectory = path.resolve(workspaceRoot, 'dev/cloud');
     const uiDirectory = path.resolve(workspaceRoot, workspace.config.ui.workingDirectory);
+
+    const syncedPools = await this.syncUserPoolRegistries(workspaceRoot);
+
+    await this.runInitialCloudCheck(workspaceRoot, devCloudDirectory);
+
     const sdkDevServerPath = this.resolveSdkDevServerPath(devCloudDirectory);
+
+    await this.warnWhenLocalFilesAreNotProtected(workspaceRoot, environmentFile, uiDirectory, syncedPools.length > 0);
 
     const apiProcess = this.processSpawner.spawn({
       command: 'npx',
@@ -48,8 +109,21 @@ export class CommandDevStart {
         'tsx',
         '--watch',
         sdkDevServerPath,
-        '--apis-dir',
+        '--',
+        '--tasks-dir',
+        tasksDirectory,
+        '--tasks-dir',
         apisDirectory,
+        '--stores-dir',
+        storesDirectory,
+        '--local-store-root',
+        localStoreRoot,
+        '--user-pools-dir',
+        userPoolsDirectory,
+        '--local-user-pool-root',
+        localUserPoolRoot,
+        '--env-file',
+        environmentFile,
       ],
       cwd: workspaceRoot,
     });
@@ -60,15 +134,110 @@ export class CommandDevStart {
       cwd: uiDirectory,
     });
 
-    this.pipePrefixedOutput(apiProcess.stdout, '[api] ');
-    this.pipePrefixedOutput(apiProcess.stderr, '[api] ');
-    this.pipePrefixedOutput(uiProcess.stdout, '[ui] ');
-    this.pipePrefixedOutput(uiProcess.stderr, '[ui] ');
+    const watcherProcess = this.cloudTypeChecker.watch({
+      workspaceRoot,
+      cloudDirectory: devCloudDirectory,
+    });
+
+    this.pipePrefixedOutput(apiProcess.stdout, '[api] ', null);
+    this.pipePrefixedOutput(apiProcess.stderr, '[api] ', null);
+    this.pipePrefixedOutput(uiProcess.stdout, '[ui] ', null);
+    this.pipePrefixedOutput(uiProcess.stderr, '[ui] ', null);
+    this.pipePrefixedOutput(watcherProcess.stdout, '[api] ', shouldEmitCloudWatchLine);
+    this.pipePrefixedOutput(watcherProcess.stderr, '[api] ', shouldEmitCloudWatchLine);
 
     await this.waitForCompletion(
       { process: apiProcess, exited: false },
-      { process: uiProcess, exited: false }
+      { process: uiProcess, exited: false },
+      { process: watcherProcess, exited: false },
     );
+  }
+
+  private async syncUserPoolRegistries(workspaceRoot: string) {
+    const result = await MakeWaldeWorkspace().userPools({ path: workspaceRoot }).sync().resolve();
+    if (result.isErr()) {
+      throw new UserError(result.unwrapErr().message);
+    }
+    return result.unwrap();
+  }
+
+  private async runInitialCloudCheck(workspaceRoot: string, devCloudDirectory: string): Promise<void> {
+    try {
+      await this.checkCloudCode.execute({ workspaceRoot, cloudDirectory: devCloudDirectory });
+    } catch (error) {
+      if (error instanceof CloudCodeCheckError) {
+        for (const line of error.detailLines) {
+          process.stdout.write(`[api] ${line}\n`);
+        }
+        if (error.kind === 'typecheck') {
+          throw new UserError(
+            '[api] the cloud code does not type-check; fix the errors above and run walde dev again.',
+          );
+        }
+        throw new UserError(
+          '[api] the cloud code still uses the store access the SDK removed; fix the lines above and run walde dev again.',
+        );
+      }
+      if (error instanceof UserError) {
+        for (const line of error.message.split(/\r?\n/)) {
+          process.stdout.write(`[api] ${line}\n`);
+        }
+        throw new UserError(
+          '[api] the cloud code does not type-check; fix the errors above and run walde dev again.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Read the workspace `.gitignore` before the servers start and print one
+   * warning when no line of it ignores the local store data. The project
+   * template ships with the line; a repository created before it, or one
+   * whose `.gitignore` was rewritten, would otherwise commit every local
+   * document.
+   */
+  private async warnWhenLocalFilesAreNotProtected(
+    workspaceRoot: string,
+    environmentFile: string,
+    uiDirectory: string,
+    hasUserPools: boolean,
+  ): Promise<void> {
+    const gitignoreContent = await this.readOptionalFile(path.join(workspaceRoot, GITIGNORE_FILE_NAME));
+    const storeWarning = gitignoreStoreWarning(gitignoreContent);
+    if (storeWarning !== null) {
+      console.warn(storeWarning);
+    }
+    const envIgnoreWarning = gitignoreEnvLocalWarning(gitignoreContent);
+    if (envIgnoreWarning !== null) {
+      console.warn(envIgnoreWarning);
+    }
+    const permsWarning = await checkEnvLocalPermissions(environmentFile);
+    if (permsWarning !== null) {
+      console.warn(permsWarning);
+    }
+    const trackedWarning = checkEnvLocalGitTracked(workspaceRoot);
+    if (trackedWarning !== null) {
+      console.warn(trackedWarning);
+    }
+    if (hasUserPools) {
+      const viteConfigContent = await this.readOptionalFile(path.join(uiDirectory, 'vite.config.ts'));
+      const proxyWarning = viteProxyWarning(viteConfigContent);
+      if (proxyWarning !== null) {
+        console.warn(proxyWarning);
+      }
+    }
+  }
+
+  private async readOptionalFile(filePath: string): Promise<string | null> {
+    try {
+      return await readFile(filePath, 'utf-8');
+    } catch (error) {
+      if ((error as { code?: unknown }).code === 'ENOENT') {
+        return null;
+      }
+      throw error;
+    }
   }
 
   private resolveSdkDevServerPath(devCloudDirectory: string): string {
@@ -76,30 +245,45 @@ export class CommandDevStart {
     return requireFromWorkspace.resolve('@walde.ai/sdk/bin/dev-server');
   }
 
-  private pipePrefixedOutput(stream: Readable | null, prefix: string): void {
+  private pipePrefixedOutput(
+    stream: Readable | null,
+    prefix: string,
+    filter: ((line: string) => boolean) | null,
+  ): void {
     if (!stream) {
       return;
     }
 
     let buffer = '';
+    const emitLine = (line: string): void => {
+      if (filter !== null && !filter(line)) {
+        return;
+      }
+      process.stdout.write(`${prefix}${line}\n`);
+    };
+
     stream.on('data', (chunk: Buffer | string) => {
       buffer += chunk.toString();
       const parts = buffer.split(/\r?\n/);
       buffer = parts.pop() ?? '';
 
       for (const line of parts) {
-        process.stdout.write(`${prefix}${line}\n`);
+        emitLine(line);
       }
     });
 
     stream.on('end', () => {
       if (buffer.length > 0) {
-        process.stdout.write(`${prefix}${buffer}\n`);
+        emitLine(buffer);
       }
     });
   }
 
-  private waitForCompletion(apiState: ProcessState, uiState: ProcessState): Promise<void> {
+  private waitForCompletion(
+    apiState: ProcessState,
+    uiState: ProcessState,
+    watcherState: ProcessState,
+  ): Promise<void> {
     return new Promise((resolve, reject) => {
       let shuttingDown = false;
       let finalError: Error | undefined;
@@ -135,6 +319,7 @@ export class CommandDevStart {
         shuttingDown = true;
         terminateProcess(apiState);
         terminateProcess(uiState);
+        terminateProcess(watcherState);
       };
 
       const onProcessExit = (
@@ -149,6 +334,7 @@ export class CommandDevStart {
         if (!shuttingDown) {
           shuttingDown = true;
           terminateProcess(otherState);
+          terminateProcess(watcherState);
 
           if (code !== 0) {
             const renderedCode = code === null ? `signal ${signal ?? 'unknown'}` : `code ${code}`;
@@ -166,6 +352,7 @@ export class CommandDevStart {
         apiState.exited = true;
         shuttingDown = true;
         terminateProcess(uiState);
+        terminateProcess(watcherState);
         maybeFinish();
       };
 
@@ -176,7 +363,14 @@ export class CommandDevStart {
         uiState.exited = true;
         shuttingDown = true;
         terminateProcess(apiState);
+        terminateProcess(watcherState);
         maybeFinish();
+      };
+
+      // The type-check watcher never stops the session: its exit or error is
+      // recorded only so shutdown does not signal an already-exited child.
+      const onWatcherDone = (): void => {
+        watcherState.exited = true;
       };
 
       const onApiExit = (code: number | null, signal: NodeJS.Signals | null): void => {
@@ -201,6 +395,8 @@ export class CommandDevStart {
       apiState.process.on('exit', onApiExit);
       uiState.process.on('error', onUiError);
       uiState.process.on('exit', onUiExit);
+      watcherState.process.on('error', onWatcherDone);
+      watcherState.process.on('exit', onWatcherDone);
 
       const cleanupProcessListeners = (): void => {
         process.removeListener('SIGINT', onSigInt);
