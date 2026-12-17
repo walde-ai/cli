@@ -5,3 +5,4 @@ export { NodeProcessSpawner } from './node-process-spawner';
 export { SdkWorkspaceRootResolver } from './sdk-workspace-root-resolver';
 export { CloudDependencyInstaller } from './cloud-dependency-installer';
 export { TscCloudTypeChecker } from './tsc-cloud-type-checker';
+export { NpmPackageInstaller } from './npm-package-installer';

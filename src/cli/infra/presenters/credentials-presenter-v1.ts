@@ -60,8 +60,10 @@ export class CredentialsPresenterV1 implements ICredentialsPresenterV1 {
    * Display error when no credentials found
    */
   public displayNoCredentials(): void {
-    console.log(CliTheme.error('✗ No credentials found'));
-    console.log(CliTheme.soft('Run'), CliTheme.accent('"walde login"'), CliTheme.soft('to authenticate'));
+    console.error(CliTheme.error('✗ No credentials found'));
+    console.error(CliTheme.soft('Run'), CliTheme.accent('"walde login"'), CliTheme.soft('to authenticate'));
+    // Scripts check the session through the exit code: no credentials is a failure.
+    process.exitCode = 1;
   }
 
   /**
@@ -85,6 +87,7 @@ export class CredentialsPresenterV1 implements ICredentialsPresenterV1 {
   public showRefreshError(errorMessage: string): void {
     this.spinner.stop();
     console.error(CliTheme.error(`✗ ${errorMessage}`));
+    process.exitCode = 1;
 
     if (errorMessage.includes('refresh token has expired') ||
         errorMessage.includes('Please login again')) {

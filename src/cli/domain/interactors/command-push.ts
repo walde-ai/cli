@@ -6,6 +6,8 @@ import {
   CredentialsProvider,
   ProjectWorkspaceConfig,
   renderAuthSummary,
+  renderCloudDeployChanges,
+  WaldeCloudDeployError,
   type CloudApiAuthSummary,
 } from '@walde.ai/sdk';
 import { ResolveTarget } from '@/cli/domain/interactors/resolve-target';
@@ -13,10 +15,37 @@ import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ICloudDependencyInstaller } from '@/cli/domain/ports/out/cloud-dependency-installer';
 import { ICloudTypeChecker } from '@/cli/domain/ports/out/cloud-type-checker';
+import type { IPushOutcomeWriter, PushStepId } from '@/cli/domain/ports/out/push-outcome-writer';
 import { CheckCloudCode } from '@/cli/domain/interactors/check-cloud-code';
 import { checkEnvLocalGitTracked } from '@/cli/domain/interactors/local-env-file-checks';
 import { commandFailureError } from '@/cli/domain/utils/command-failure';
-import { resolve } from 'path';
+import { UserError } from '@/cli/domain/exceptions';
+import { relative, resolve } from 'path';
+
+/**
+ * The message `walde push` prints when the UI output folder is missing after
+ * the build step: either no build command is configured, or the configured
+ * one wrote its output elsewhere.
+ */
+export function missingUiOutputMessage(uiOutputPath: string, buildCommand: string | null): string {
+  if (buildCommand === null) {
+    return `The UI build output ${uiOutputPath} does not exist and walde.json sets no "ui.buildCommand". ` +
+      'Set "ui.buildCommand" in walde.json (a workspace from `walde init` uses "npm install && npm run build") ' +
+      'or build the UI before pushing.';
+  }
+  return `The UI build command "${buildCommand}" did not produce ${uiOutputPath}. ` +
+    'Check "ui.workingDirectory" and "ui.distFolder" in walde.json.';
+}
+
+/** The longest message the outcome file carries. */
+export const PUSH_OUTCOME_MESSAGE_MAX_LENGTH = 1_000;
+
+/** What one push has done so far, for its outcome file. */
+interface PushProgress {
+  runningStep: PushStepId | null;
+  uiPublished: boolean;
+  cloudDeployId: string | null;
+}
 
 export interface CommandPushOptions {
   targetOption?: string;
@@ -27,12 +56,24 @@ export interface CommandPushOptions {
 /**
  * Command interactor for the unified push command.
  * Orchestrates: install cloud deps (if a cloud package exists) → build UI →
- * push UI → invalidate cache → push the cloud code (if the APIs or the stores
- * directory exists).
+ * push the cloud code (if a tasks, APIs, stores or user pools directory
+ * exists) and wait for its deploy's outcome → push UI → invalidate cache.
+ *
+ * The cloud code goes before the UI so a deploy the platform refuses or fails
+ * stops the push before the UI is uploaded: the site never serves a new UI
+ * over cloud code that was not applied. A UI upload that fails after the
+ * cloud code deployed leaves the new cloud code under the previous UI, and
+ * the push fails loudly.
  *
  * There is no content and no asset folder step: the project repository
  * carries no content folder, and content and assets are managed through the
  * platform's write surface (the hub, the CLI publish commands, or the SDK).
+ *
+ * With an outcome writer (the deploy container sets `WALDE_PUSH_OUTCOME_FILE`)
+ * the command records how it ended: the id of the step that failed, or
+ * `push` for an error outside any step, the error's first 1,000 characters,
+ * whether Pushing UI completed, and the cloud code deploy id. The terminal
+ * output does not change.
  */
 export class CommandPush {
   private readonly checkCloudCode: CheckCloudCode;
@@ -44,11 +85,44 @@ export class CommandPush {
     private readonly configLoader: ILoadConfig,
     private readonly cloudDependencyInstaller: ICloudDependencyInstaller,
     cloudTypeChecker: ICloudTypeChecker,
+    private readonly outcomeWriter: IPushOutcomeWriter | null = null,
   ) {
     this.checkCloudCode = new CheckCloudCode(cloudTypeChecker);
   }
 
   async execute(workspaceConfig: ProjectWorkspaceConfig, rootPath: string, options: CommandPushOptions): Promise<void> {
+    const progress: PushProgress = { runningStep: null, uiPublished: false, cloudDeployId: null };
+    try {
+      await this.push(workspaceConfig, rootPath, options, progress);
+    } catch (error) {
+      if (error instanceof WaldeCloudDeployError && error.deployId !== '') {
+        progress.cloudDeployId = error.deployId;
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      await this.outcomeWriter?.write({
+        state: 'failed',
+        step: progress.runningStep ?? 'push',
+        message: message.slice(0, PUSH_OUTCOME_MESSAGE_MAX_LENGTH),
+        uiPublished: progress.uiPublished,
+        cloudDeployId: progress.cloudDeployId,
+      });
+      throw error;
+    }
+    await this.outcomeWriter?.write({
+      state: 'completed',
+      step: null,
+      message: null,
+      uiPublished: progress.uiPublished,
+      cloudDeployId: progress.cloudDeployId,
+    });
+  }
+
+  private async push(
+    workspaceConfig: ProjectWorkspaceConfig,
+    rootPath: string,
+    options: CommandPushOptions,
+    progress: PushProgress,
+  ): Promise<void> {
     const { siteId } = await this.resolveTarget.execute({
       siteIdOption: options.siteIdOption,
       targetOption: options.targetOption,
@@ -75,16 +149,16 @@ export class CommandPush {
     const cloudPackagePath = resolve(rootPath, 'dev/cloud');
     const hasCloudPackage = existsSync(resolve(cloudPackagePath, 'package.json'));
     if (hasCloudPackage) {
-      await this.runStep('Installing cloud dependencies...', async () => {
+      await this.runStep(progress, 'cloud-install', 'Installing cloud dependencies...', async () => {
         await this.cloudDependencyInstaller.install({ cloudDirectory: cloudPackagePath });
       });
-      await this.runStep('Syncing user pool registries...', async () => {
+      await this.runStep(progress, 'user-pools', 'Syncing user pool registries...', async () => {
         const synced = await MakeWaldeWorkspace().userPools({ path: rootPath }).sync().resolve();
         if (synced.isErr()) {
           throw synced.unwrapErr();
         }
       });
-      await this.runStep('Type-checking cloud code...', async () => {
+      await this.runStep(progress, 'cloud-typecheck', 'Type-checking cloud code...', async () => {
         await this.checkCloudCode.execute({
           workspaceRoot: rootPath,
           cloudDirectory: cloudPackagePath,
@@ -95,7 +169,7 @@ export class CommandPush {
     if (workspaceConfig.ui.buildCommand !== null) {
       const buildCommand = workspaceConfig.ui.buildCommand;
       const buildCwd = resolve(rootPath, workspaceConfig.ui.workingDirectory);
-      await this.runStep('Building UI...', async () => {
+      await this.runStep(progress, 'ui-build', 'Building UI...', async () => {
         try {
           execSync(buildCommand, {
             cwd: buildCwd,
@@ -107,41 +181,35 @@ export class CommandPush {
       });
     }
 
+    // The cloud code goes before the UI: the tasks of dev/cloud/src/tasks and
+    // dev/cloud/src/apis alongside the stores and user pools travel in one
+    // push, and a project needs any of the four directories to have it. The
+    // stores and user pools directories are always passed, existing or not;
+    // a missing directory means none. The SDK push waits for the deploy's
+    // outcome and errs when the platform refuses or fails it, which stops
+    // this command before the UI is uploaded.
+    // The UI output must exist before anything is uploaded: the cloud code
+    // deploys first, so a missing dist folder found at the UI step would
+    // leave the site with new cloud code and the old UI. Without this check
+    // the upload also fails on a bare `ENOENT ... scandir`, which says
+    // nothing about the build command that should have made it.
     const uiPath = resolve(rootPath, workspaceConfig.ui.workingDirectory, workspaceConfig.ui.distFolder);
-    await this.runStep('Pushing UI...', async () => {
-      const result = await walde.site({ id: siteId })
-        .uploadUiFromFolder({ path: uiPath })
-        .resolve();
-      if (result.isErr()) {
-        throw result.unwrapErr();
-      }
-    });
-
-    if (!options.noCacheInvalidation) {
-      await this.runStep('Invalidating cache...', async () => {
-        const result = await walde.site({ id: siteId })
-          .invalidateCache()
-          .resolve();
-        if (result.isErr()) {
-          throw result.unwrapErr();
-        }
-      });
+    if (!existsSync(uiPath)) {
+      throw new UserError(missingUiOutputMessage(relative(rootPath, uiPath), workspaceConfig.ui.buildCommand));
     }
 
-    // The cloud code is the last step: the tasks of dev/cloud/src/tasks and
-    // dev/cloud/src/apis alongside the stores of dev/cloud/src/stores travel
-    // in one push, and a project needs any of the three directories to have it.
-    // The stores directory is always passed, existing or not; a missing
-    // directory means no stores.
     const cloudTasksPath = resolve(rootPath, 'dev/cloud/src/tasks');
     const cloudApisPath = resolve(rootPath, 'dev/cloud/src/apis');
     const cloudStoresPath = resolve(rootPath, 'dev/cloud/src/stores');
     const cloudUserPoolsPath = resolve(rootPath, 'dev/cloud/src/user-pools');
+    // The presets directory is read beside the user pools one by the push.
+    const cloudPresetsPath = resolve(rootPath, 'dev/cloud/src/presets');
     if (
       existsSync(cloudTasksPath) ||
       existsSync(cloudApisPath) ||
       existsSync(cloudStoresPath) ||
-      existsSync(cloudUserPoolsPath)
+      existsSync(cloudUserPoolsPath) ||
+      existsSync(cloudPresetsPath)
     ) {
       const trackedWarning = checkEnvLocalGitTracked(rootPath);
       if (trackedWarning !== null) {
@@ -149,11 +217,12 @@ export class CommandPush {
       }
       // The cloud package dependencies were already installed at the top of
       // this execute (they must exist before the UI build); the push only
-      // reads the declarations, bundles the tasks and uploads them.
+      // reads the declarations, bundles the tasks, uploads them and waits.
       let warnings: string[] = [];
       let unconfiguredRequired: string[] = [];
       let authSummary: CloudApiAuthSummary | undefined;
-      await this.runStep('Pushing cloud code...', async () => {
+      let completedLine: string | undefined;
+      await this.runStep(progress, 'cloud-push', 'Pushing cloud code...', async () => {
         const result = await walde.site({ id: siteId })
           .cloud()
           .tasks()
@@ -164,10 +233,17 @@ export class CommandPush {
           throw result.unwrapErr();
         }
         const deployed = result.unwrap();
+        progress.cloudDeployId = deployed.deployId;
         warnings = deployed.warnings ?? [];
         unconfiguredRequired = deployed.unconfiguredRequired ?? [];
         authSummary = deployed.authSummary;
+        if (deployed.deployState === 'completed') {
+          completedLine = `Cloud code deploy ${deployed.deployId} completed: ${renderCloudDeployChanges(deployed.changes)}`;
+        }
       });
+      if (completedLine !== undefined) {
+        this.presenter.presentStepInfo(completedLine);
+      }
       if (authSummary !== undefined) {
         const renderedSummary = renderAuthSummary(authSummary);
         if (renderedSummary.length > 0) {
@@ -183,15 +259,43 @@ export class CommandPush {
         );
       }
     }
+
+    await this.runStep(progress, 'ui-push', 'Pushing UI...', async () => {
+      const result = await walde.site({ id: siteId })
+        .uploadUiFromFolder({ path: uiPath })
+        .resolve();
+      if (result.isErr()) {
+        throw result.unwrapErr();
+      }
+    });
+    progress.uiPublished = true;
+
+    if (!options.noCacheInvalidation) {
+      await this.runStep(progress, 'cache-invalidate', 'Invalidating cache...', async () => {
+        const result = await walde.site({ id: siteId })
+          .invalidateCache()
+          .resolve();
+        if (result.isErr()) {
+          throw result.unwrapErr();
+        }
+      });
+    }
   }
 
-  private async runStep(label: string, action: () => Promise<void> | void): Promise<void> {
+  private async runStep(
+    progress: PushProgress,
+    stepId: PushStepId,
+    label: string,
+    action: () => Promise<void> | void,
+  ): Promise<void> {
+    progress.runningStep = stepId;
     this.presenter.startStep(label);
     const startTime = Date.now();
     try {
       await action();
       const elapsedMs = Date.now() - startTime;
       this.presenter.completeStep(elapsedMs);
+      progress.runningStep = null;
     } catch (error) {
       this.presenter.failStep(error instanceof Error ? error : new Error(String(error)));
       throw error;

@@ -83,6 +83,8 @@ export class UiPresenterV1 implements IUiPresenter {
     }
 
     if (errorCount > 0) {
+      // A partial upload is a failed upload.
+      process.exitCode = 1;
       console.log();
       console.log(CliTheme.error('✗ Failed uploads:'));
       for (const { fileName, error } of this.errors) {
@@ -99,7 +101,9 @@ export class UiPresenterV1 implements IUiPresenter {
    * Show error
    */
   public showError(message: string): void {
-    console.log(CliTheme.error(`✗ ${message}`));
+    console.error(CliTheme.error(`✗ ${message}`));
+    // A reported error is a failed command: exit 1 once the command returns.
+    process.exitCode = 1;
   }
 
   /**

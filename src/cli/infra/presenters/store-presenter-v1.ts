@@ -193,6 +193,7 @@ export class StorePresenterV1 implements IStorePresenter {
     return await this.prompt.confirm(
       `Permanently delete ${input.keyValue} from store '${input.storeName}'?`,
       false,
+      { skipFlag: '--confirm' },
     );
   }
 

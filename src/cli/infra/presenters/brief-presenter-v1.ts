@@ -19,19 +19,19 @@ export class BriefPresenterV1 implements IBriefPresenter {
   ) {}
 
   public async requestBriefTitle(): Promise<string> {
-    return this.prompt.text('Brief title:');
+    return this.prompt.text('Brief title:', { flag: '--title <title>' });
   }
 
   public async requestIntent(): Promise<string> {
-    return this.prompt.text('Intent:');
+    return this.prompt.text('Intent:', { flag: '--intent <content>' });
   }
 
   public async requestProjectId(): Promise<string> {
-    return this.prompt.text('Project ID:');
+    return this.prompt.text('Project ID:', { flag: '--project <projectId>' });
   }
 
   public async requestSectionContent(sectionLabel: string): Promise<string> {
-    return this.prompt.text(`${sectionLabel} content:`);
+    return this.prompt.text(`${sectionLabel} content:`, { flag: 'the section flags of walde brief set-sections (such as --intent <content>)' });
   }
 
   public async requestSectionSelection(modifiableSectionKeys: string[]): Promise<string> {
@@ -39,19 +39,19 @@ export class BriefPresenterV1 implements IBriefPresenter {
       name: sectionDisplayLabel(key),
       value: key,
     }));
-    return this.prompt.select('Select a section:', choices);
+    return this.prompt.select('Select a section:', choices, { flag: 'the section flags of walde brief set-sections (such as --intent <content>)' });
   }
 
   public async requestSectionInputMode(): Promise<'file' | 'inline'> {
     const value = await this.prompt.select('How would you like to provide the section content?', [
       { name: 'Inline text', value: 'inline' },
       { name: 'File path', value: 'file' },
-    ]);
+    ], { flag: 'the section flags of walde brief set-sections (such as --intent <content>)' });
     return value as 'file' | 'inline';
   }
 
   public async requestSectionFilePath(): Promise<string> {
-    return this.prompt.text('File path:');
+    return this.prompt.text('File path:', { flag: 'the section flags of walde brief set-sections (such as --intent <content>)' });
   }
 
   public async requestContinue(): Promise<boolean> {
@@ -159,5 +159,7 @@ export class BriefPresenterV1 implements IBriefPresenter {
 
   public showError(message: string): void {
     console.error(CliTheme.error(`✗ Error: ${message}`));
+    // A reported error is a failed command: exit 1 once the command returns.
+    process.exitCode = 1;
   }
 }

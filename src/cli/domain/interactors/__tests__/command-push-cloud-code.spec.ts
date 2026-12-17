@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { MakeWaldeAdmin, err, ok } from '@walde.ai/sdk';
+import { EMPTY_CLOUD_DEPLOY_CHANGES, MakeWaldeAdmin, UNCONFIRMED_DEPLOY_WARNING, WaldeCloudDeployError, err, ok } from '@walde.ai/sdk';
 import type { CloudApiDeployResult, CredentialsProvider, ProjectWorkspaceConfig, S3ClientFactory, WaldeAdmin, WaldeAdminConfigData } from '@walde.ai/sdk';
 import * as os from 'os';
 import * as path from 'path';
@@ -7,7 +7,8 @@ import * as fs from 'fs';
 
 import { CommandCloudApiPush } from '@/cli/domain/interactors/command-cloud-api-push';
 import { CommandCloudPush } from '@/cli/domain/interactors/command-cloud-push';
-import { CommandPush } from '@/cli/domain/interactors/command-push';
+import { CommandPush, missingUiOutputMessage } from '@/cli/domain/interactors/command-push';
+import { PushPresenterV1 } from '@/cli/infra/presenters/push-presenter-v1';
 import { Config } from '@/cli/domain/entities/Config';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
@@ -16,10 +17,10 @@ import type { ICloudTypeChecker } from '@/cli/domain/ports/out/cloud-type-checke
 
 /**
  * `walde push` installs cloud deps, runs `Type-checking cloud code...` when
- * `dev/cloud/package.json` exists, builds/pushes UI, invalidates cache, and
- * pushes the cloud code as its last step when `dev/cloud/src/tasks`,
- * `dev/cloud/src/apis`, `dev/cloud/src/stores` or `dev/cloud/src/user-pools`
- * exists. `walde cloud push` pushes every task, store and user pool under
+ * `dev/cloud/package.json` exists, builds the UI, pushes the cloud code when
+ * `dev/cloud/src/tasks`, `dev/cloud/src/apis`, `dev/cloud/src/stores` or
+ * `dev/cloud/src/user-pools` exists (waiting for its deploy's outcome), then
+ * pushes the UI and invalidates the cache. `walde cloud push` pushes every task, store and user pool under
  * `dev/cloud/src`, and `walde cloud api push` delegates to `CommandCloudPush`;
  * both run the same type-check step right after installing cloud dependencies.
  */
@@ -40,6 +41,11 @@ const SETTINGS: WaldeAdminConfigData = {
   userPoolId: 'eu-central-1_pool',
   s3ClientFactory: {} as S3ClientFactory,
 };
+
+const DEPLOY_ID = 'site-prod-deploy-1797374640113';
+/** A completed deploy that changed nothing: the base of every push result. */
+const COMPLETED = { deployId: DEPLOY_ID, deployState: 'completed' as const, changes: EMPTY_CLOUD_DEPLOY_CHANGES };
+const COMPLETED_LINE = `Cloud code deploy ${DEPLOY_ID} completed: no resource changes`;
 
 type DirectoriesParams = { tasks: readonly string[]; stores: string; userPools: string };
 
@@ -69,6 +75,7 @@ function makeHarness() {
   const directories = vi.fn<(params: DirectoriesParams) => unknown>();
   const push = vi.fn(() => ({
     resolve: async () => ok<CloudApiDeployResult>({
+      ...COMPLETED,
       created: [],
       updated: [],
       deleted: [],
@@ -151,13 +158,15 @@ describe('CommandPush cloud code step', () => {
   beforeEach(() => {
     vi.mocked(MakeWaldeAdmin).mockReset();
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'walde-command-push-'));
+    // The UI build output the push uploads; its absence is covered below.
+    fs.mkdirSync(path.join(tempDir, 'dev/ui/dist'), { recursive: true });
   });
 
   afterEach(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it('runs Type-checking cloud code right after Installing cloud dependencies and before Pushing UI', async () => {
+  it('runs Type-checking cloud code right after Installing cloud dependencies, then the cloud code, then the UI', async () => {
     const project = makeProject(
       { 'dev/cloud/src/apis': true, 'dev/cloud/src/stores': true },
       { 'dev/cloud/package.json': '{}' },
@@ -170,9 +179,9 @@ describe('CommandPush cloud code step', () => {
       'Installing cloud dependencies...',
       'Syncing user pool registries...',
       'Type-checking cloud code...',
+      'Pushing cloud code...',
       'Pushing UI...',
       'Invalidating cache...',
-      'Pushing cloud code...',
     ]);
     expect(harness.typeCheck).toHaveBeenCalledWith({
       workspaceRoot: project.root,
@@ -218,13 +227,13 @@ describe('CommandPush cloud code step', () => {
     expect(harness.directories).not.toHaveBeenCalled();
   });
 
-  it('pushes the cloud code last, labelled Pushing cloud code, with tasks/, apis/, stores/ and user-pools/', async () => {
+  it('pushes the cloud code before the UI, labelled Pushing cloud code, with tasks/, apis/, stores/ and user-pools/', async () => {
     const project = makeProject({ 'dev/cloud/src/apis': true, 'dev/cloud/src/stores': true });
     const harness = makeHarness();
 
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
 
-    expect(harness.steps).toEqual(['Pushing UI...', 'Invalidating cache...', 'Pushing cloud code...']);
+    expect(harness.steps).toEqual(['Pushing cloud code...', 'Pushing UI...', 'Invalidating cache...']);
     expect(harness.directories).toHaveBeenCalledTimes(1);
     expect(harness.directories).toHaveBeenCalledWith({
       tasks: [project.dir('dev/cloud/src/tasks'), project.dir('dev/cloud/src/apis')],
@@ -239,7 +248,7 @@ describe('CommandPush cloud code step', () => {
 
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
 
-    expect(harness.steps).toEqual(['Pushing UI...', 'Invalidating cache...', 'Pushing cloud code...']);
+    expect(harness.steps).toEqual(['Pushing cloud code...', 'Pushing UI...', 'Invalidating cache...']);
     expect(harness.directories).toHaveBeenCalledWith({
       tasks: [project.dir('dev/cloud/src/tasks'), project.dir('dev/cloud/src/apis')],
       stores: project.dir('dev/cloud/src/stores'),
@@ -249,6 +258,7 @@ describe('CommandPush cloud code step', () => {
     const poolsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'walde-command-push-pools-'));
     try {
       fs.mkdirSync(path.join(poolsDir, 'dev/cloud/src/user-pools'), { recursive: true });
+      fs.mkdirSync(path.join(poolsDir, 'dev/ui/dist'), { recursive: true });
       const poolsHarness = makeHarness();
       await poolsHarness.commandPush.execute(poolsHarness.workspaceConfig, poolsDir, {});
       expect(poolsHarness.directories).toHaveBeenCalledWith({
@@ -294,13 +304,63 @@ describe('CommandPush cloud code step', () => {
     await expect(harness.commandPush.execute(harness.workspaceConfig, project.root, {}))
       .rejects.toThrow('Store file "leads.ts" breaks rule 1');
     expect(harness.steps[harness.steps.length - 1]).toBe('Pushing cloud code...');
+    expect(harness.uploadUi).not.toHaveBeenCalled();
+  });
+
+  it('fails, and uploads no UI, when the platform refuses the deploy (#1747)', async () => {
+    const project = makeProject({ 'dev/cloud/src/stores': true, 'dev/cloud/src/tasks': true });
+    const harness = makeHarness();
+    const refusal = new WaldeCloudDeployError(
+      'The platform refused the cloud code deploy, so nothing in this push was applied. [store/protected-removal] Store "qa-guard" has termination protection enabled and cannot be removed by a push.',
+      { outcome: 'refused', deployId: 'site-prod-deploy-1', stage: 'plan', reason: 'store/protected-removal', storeName: 'qa-guard' },
+    );
+    harness.push.mockReturnValueOnce({ resolve: async () => err(refusal) } as never);
+
+    await expect(harness.commandPush.execute(harness.workspaceConfig, project.root, {})).rejects.toBe(refusal);
+
+    expect(harness.steps).toEqual(['Pushing cloud code...']);
+    expect(harness.uploadUi).not.toHaveBeenCalled();
+  });
+
+  it('succeeds with a warning, and uploads the UI, when the platform cannot report the deploy outcome', async () => {
+    const project = makeProject({ 'dev/cloud/src/tasks': true });
+    const harness = makeHarness();
+    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, deployState: 'unconfirmed' as const, created: [], updated: [], deleted: [], warnings: [UNCONFIRMED_DEPLOY_WARNING], unconfiguredRequired: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+
+    await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
+
+    expect(harness.warnings).toEqual([UNCONFIRMED_DEPLOY_WARNING]);
+    // No "completed" line for a deploy the platform did not confirm (#1784).
+    expect(harness.infos).toEqual([]);
+    expect(harness.uploadUi).toHaveBeenCalled();
+  });
+
+  it('prints what a completed deploy changed under the cloud code step, before the UI steps (#1784)', async () => {
+    const project = makeProject({ 'dev/cloud/src/tasks': true });
+    for (const run of ['push', 'cloud push'] as const) {
+      const harness = makeHarness();
+      harness.push.mockReturnValueOnce({ resolve: async () => ok({
+        ...COMPLETED,
+        changes: { ...EMPTY_CLOUD_DEPLOY_CHANGES, tasksDeployed: 4, storesCreated: 1, authorizersUpdated: 1 },
+        created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [],
+        authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
+      }) });
+
+      if (run === 'push') {
+        await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
+      } else {
+        await harness.commandCloudPush.executeResolved(harness.workspaceConfig, project.root, {});
+      }
+
+      expect(harness.infos).toEqual([`Cloud code deploy ${DEPLOY_ID} completed: 4 tasks deployed · 1 store created`]);
+    }
   });
 
   it('prints each warning returned by CloudApiDeployResult after Pushing cloud code completes', async () => {
     const project = makeProject({ 'dev/cloud/src/stores': true });
     const harness = makeHarness();
     const warning = "Store 'leads': part of schema 2026-12-05 cannot be checked by the platform. Edits from the hub, the CLI and the admin SDK skip those rules; your handlers still enforce them.";
-    harness.push.mockReturnValueOnce({ resolve: async () => ok({ created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
 
@@ -312,6 +372,7 @@ describe('CommandPush cloud code step', () => {
     const harness = makeHarness();
     harness.push.mockReturnValueOnce({
       resolve: async () => ok({
+        ...COMPLETED,
         created: [],
         updated: [],
         deleted: [],
@@ -329,6 +390,7 @@ describe('CommandPush cloud code step', () => {
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
 
     expect(harness.infos).toEqual([
+      COMPLETED_LINE,
       [
         'Auth summary (users):',
         '  Public (1):        submit-contact-form',
@@ -339,7 +401,7 @@ describe('CommandPush cloud code step', () => {
 
     const emptyHarness = makeHarness();
     await emptyHarness.commandPush.execute(emptyHarness.workspaceConfig, project.root, {});
-    expect(emptyHarness.infos).toEqual([]);
+    expect(emptyHarness.infos).toEqual([COMPLETED_LINE]);
   });
 
   it('pushes tasks/, apis/, stores/ and user-pools/ together when dev/cloud/src/tasks exists', async () => {
@@ -348,7 +410,7 @@ describe('CommandPush cloud code step', () => {
 
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
 
-    expect(harness.steps).toEqual(['Pushing UI...', 'Invalidating cache...', 'Pushing cloud code...']);
+    expect(harness.steps).toEqual(['Pushing cloud code...', 'Pushing UI...', 'Invalidating cache...']);
     expect(harness.directories).toHaveBeenCalledTimes(1);
     expect(harness.directories).toHaveBeenCalledWith({
       tasks: [project.dir('dev/cloud/src/tasks'), project.dir('dev/cloud/src/apis')],
@@ -361,7 +423,7 @@ describe('CommandPush cloud code step', () => {
     const project = makeProject({ 'dev/cloud/src/tasks': true });
     const harness = makeHarness();
     harness.push.mockReturnValueOnce({
-      resolve: async () => ok({ created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: ['CRM_API_TOKEN'], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }),
+      resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: ['CRM_API_TOKEN'], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }),
     });
 
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
@@ -453,7 +515,7 @@ describe('CommandCloudApiPush directories and type-checking', () => {
     const project = makeProject({ 'dev/cloud/src/apis': true, 'dev/cloud/src/stores': true });
     const harness = makeHarness();
     const warning = "Store 'leads': part of schema 2026-12-05 cannot be checked by the platform.";
-    harness.push.mockReturnValueOnce({ resolve: async () => ok({ created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
     await harness.commandCloudApiPush.executeResolved(harness.workspaceConfig, project.root, {});
 
@@ -465,6 +527,7 @@ describe('CommandCloudApiPush directories and type-checking', () => {
     const harness = makeHarness();
     harness.push.mockReturnValueOnce({
       resolve: async () => ok({
+        ...COMPLETED,
         created: [],
         updated: [],
         deleted: [],
@@ -482,6 +545,7 @@ describe('CommandCloudApiPush directories and type-checking', () => {
     await harness.commandCloudApiPush.executeResolved(harness.workspaceConfig, project.root, {});
 
     expect(harness.infos).toEqual([
+      COMPLETED_LINE,
       ['Auth summary (users):', '  Authenticated (1): get-catalog (optional)'].join('\n'),
     ]);
   });
@@ -510,5 +574,74 @@ describe('CommandCloudApiPush directories and type-checking', () => {
       workspaceRoot: project.root,
       cloudDirectory: project.dir('dev/cloud'),
     });
+  });
+});
+
+describe('CommandPush missing UI build output', () => {
+  beforeEach(() => {
+    vi.mocked(MakeWaldeAdmin).mockReset();
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'walde-command-push-no-dist-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('names the missing ui.buildCommand instead of a bare ENOENT, and uploads nothing', async () => {
+    const project = makeProject({ 'dev/cloud/src/tasks': true });
+    const harness = makeHarness();
+
+    await expect(harness.commandPush.execute(harness.workspaceConfig, project.root, {}))
+      .rejects.toThrow(missingUiOutputMessage(path.join('dev', 'ui', 'dist'), null));
+    expect(harness.uploadUi).not.toHaveBeenCalled();
+    expect(harness.directories).not.toHaveBeenCalled();
+    // The check runs before the cloud push, so nothing deploys either.
+    expect(harness.steps).not.toContain('Pushing cloud code...');
+    expect(harness.steps).not.toContain('Pushing UI...');
+  });
+
+  it('tells the user to set ui.buildCommand when walde.json has none', () => {
+    const message = missingUiOutputMessage('dev/ui/dist', null);
+    expect(message).toContain('dev/ui/dist');
+    expect(message).toContain('"ui.buildCommand"');
+    expect(message).toContain('npm install && npm run build');
+  });
+
+  it('points at the working directory and dist folder when a build command ran but wrote elsewhere', () => {
+    const message = missingUiOutputMessage('dev/ui/dist', 'npm run build');
+    expect(message).toContain('"npm run build" did not produce dev/ui/dist');
+    expect(message).toContain('"ui.distFolder"');
+  });
+});
+
+describe('PushPresenterV1 under a failed cloud code step (#1784)', () => {
+  function failedStepOutput(error: Error): string {
+    const written: string[] = [];
+    const spy = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: string | Uint8Array) => {
+      written.push(String(chunk));
+      return true;
+    });
+    try {
+      const presenter = new PushPresenterV1();
+      presenter.startStep('Pushing cloud code...');
+      presenter.failStep(error);
+    } finally {
+      spy.mockRestore();
+    }
+    return written.join('');
+  }
+
+  it('points at walde cloud deploy status with the id of a refused, failed or unconfirmed deploy', () => {
+    for (const outcome of ['refused', 'failed', 'unknown'] as const) {
+      const output = failedStepOutput(new WaldeCloudDeployError('The platform refused the cloud code deploy.', {
+        outcome, deployId: 'site-prod-deploy-1797374461832',
+      }));
+      expect(output).toContain('✗ Pushing cloud code...');
+      expect(output.endsWith('\n  Read this deploy again with: walde cloud deploy status site-prod-deploy-1797374461832\n')).toBe(true);
+    }
+  });
+
+  it('prints no pointer under any other failure', () => {
+    expect(failedStepOutput(new Error('boom'))).not.toContain('walde cloud deploy status');
   });
 });

@@ -48,6 +48,8 @@ export class CredentialsFileRepo implements CredentialsRepo {
       fs.mkdirSync(dir, { recursive: true });
     }
 
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2));
+    // The tokens are readable by their owner only. Node applies the mode
+    // when it creates the file; a file that exists keeps its own.
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), { mode: 0o600 });
   }
 }

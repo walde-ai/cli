@@ -11,6 +11,8 @@ import { IKnowledgeBasePresenter } from '@/cli/domain/ports/presenters/i-knowled
 import { IFormatPresenter } from '@/cli/domain/ports/presenters/i-format-presenter';
 import { IStorePresenter } from '@/cli/domain/ports/presenters/i-store-presenter';
 import { IEnvPresenter } from '@/cli/domain/ports/presenters/i-env-presenter';
+import { ICloudDeployPresenter } from '@/cli/domain/ports/presenters/i-cloud-deploy-presenter';
+import { IDeployPresenter } from '@/cli/domain/ports/presenters/i-deploy-presenter';
 import { IUserPresenter } from '@/cli/domain/ports/presenters/i-user-presenter';
 import { ICredentialsPresenterV1 } from '@/cli/domain/ports/presenters/i-credentials-presenter-v1';
 import { IFrontendManifestPresenter } from '@/cli/domain/ports/presenters/i-frontend-manifest-presenter';
@@ -27,7 +29,11 @@ import { BriefPresenterV1 } from './brief-presenter-v1';
 import { KnowledgeBasePresenterV1 } from './knowledge-base-presenter-v1';
 import { FormatPresenterV1 } from './format-presenter-v1';
 import { StorePresenterV1 } from './store-presenter-v1';
+import { CloudErrorPresenterV1 } from './cloud-error-presenter-v1';
+import { ICloudErrorPresenter } from '@/cli/domain/ports/presenters/i-cloud-error-presenter';
 import { EnvPresenterV1 } from './env-presenter-v1';
+import { CloudDeployPresenterV1 } from './cloud-deploy-presenter-v1';
+import { DeployPresenterV1 } from './deploy-presenter-v1';
 import { UserPresenterV1 } from './user-presenter-v1';
 import { CredentialsPresenterV1 } from './credentials-presenter-v1';
 import { FrontendManifestPresenterV1 } from './frontend-manifest-presenter-v1';
@@ -169,11 +175,32 @@ export class PresenterFactory {
   }
 
   /**
+   * Create the presenter of `walde cloud error`
+   */
+  public static createCloudErrorPresenter(): ICloudErrorPresenter {
+    return new CloudErrorPresenterV1();
+  }
+
+  /**
    * Create environment presenter
    */
   public static createEnvPresenter(): IEnvPresenter {
     const prompt = new DefaultPromptComponent();
     return new EnvPresenterV1(prompt);
+  }
+
+  /**
+   * Create the presenter of `walde cloud deploy list` and `status`
+   */
+  public static createCloudDeployPresenter(): ICloudDeployPresenter {
+    return new CloudDeployPresenterV1();
+  }
+
+  /**
+   * Create the presenter of `walde deploy list`, `restore` and `status`
+   */
+  public static createDeployPresenter(): IDeployPresenter {
+    return new DeployPresenterV1(new DefaultPromptComponent());
   }
 
   /**

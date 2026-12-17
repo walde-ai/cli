@@ -37,17 +37,32 @@ export class CommandUserPoolCreate {
     console.log(`  User pool: ${scaffolded.fileName}`);
     console.log(`  Class: ${scaffolded.className}`);
 
-    if (scaffolded.otherPoolFiles.length > 0) {
-      if (options.default) {
+    // With presets, the pools of the registries are known only by evaluating
+    // the preset modules, which the scaffold leaves to the registry sync.
+    if (!scaffolded.registriesWritten) {
+      const synced = await MakeWaldeWorkspace().userPools({ path: targetPath }).sync().resolve();
+      if (synced.isErr()) {
         console.log(
-          "Exactly one user pool may set 'static readonly default = true'; remove it from any other pool file.",
-        );
-      } else {
-        const allFiles = [scaffolded.fileName, ...scaffolded.otherPoolFiles].sort().join(', ');
-        console.log(
-          `With two or more user pools, exactly one sets 'static readonly default = true'; walde dev and walde push stop until one does. Pool files: ${allFiles}.`,
+          `The user pool registries were not refreshed: ${synced.unwrapErr().message} walde dev and walde push refresh them once the project reads cleanly.`,
         );
       }
+    }
+
+    // The rule (exactly one pool declares the default once there are two or
+    // more) is stated only when the workspace now breaks it.
+    const otherDefaults = scaffolded.defaultPoolFiles;
+    if (options.default && otherDefaults.length > 0) {
+      console.log(
+        `Exactly one user pool may set 'static readonly default = true'; remove it from ${otherDefaults.join(', ')} or from the new pool file.`,
+      );
+    } else if (!options.default && scaffolded.otherPoolFiles.length > 0 && otherDefaults.length !== 1) {
+      const allFiles = [scaffolded.fileName, ...scaffolded.otherPoolFiles].sort().join(', ');
+      const found = otherDefaults.length === 0
+        ? 'none does yet'
+        : `${otherDefaults.length} do (${otherDefaults.join(', ')})`;
+      console.log(
+        `With two or more user pools, exactly one sets 'static readonly default = true', and ${found}; walde dev and walde push stop until exactly one does. Pool files: ${allFiles}.`,
+      );
     }
   }
 

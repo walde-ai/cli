@@ -1,29 +1,19 @@
-import { execSync } from 'child_process';
 import { existsSync } from 'fs';
 import path from 'path';
 
 import { UserError } from '@/cli/domain/exceptions';
-import { commandFailureError } from '@/cli/domain/utils/command-failure';
+import { NpmPackageInstaller } from '@/cli/infra/adapters/out/npm-package-installer';
 import {
   ICloudDependencyInstaller,
   InstallCloudDependenciesInput,
 } from '@/cli/domain/ports/out/cloud-dependency-installer';
 
 export class CloudDependencyInstaller implements ICloudDependencyInstaller {
-  async install(input: InstallCloudDependenciesInput): Promise<void> {
-    const packageDir = this.findNearestPackageDir(input.cloudDirectory);
-    const command = existsSync(path.join(packageDir, 'package-lock.json'))
-      ? 'npm ci'
-      : 'npm install';
+  private readonly packageInstaller = new NpmPackageInstaller();
 
-    try {
-      execSync(command, {
-        cwd: packageDir,
-        stdio: 'pipe',
-      });
-    } catch (error) {
-      throw commandFailureError(error, command);
-    }
+  async install(input: InstallCloudDependenciesInput): Promise<void> {
+    const packageDirectory = this.findNearestPackageDir(input.cloudDirectory);
+    await this.packageInstaller.install({ packageDirectory });
   }
 
   private findNearestPackageDir(fromDirectory: string): string {

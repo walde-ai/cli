@@ -45,7 +45,8 @@ export class CommandUserCreate {
       }
       const created = result.unwrap();
       this.presenter.presentInvitedUser({
-        email: options.email,
+        // The pool stores the address lower-cased: echo what it stored.
+        email: created.user.email,
         pool: target.poolName,
         groups: created.groups,
         local: true,
@@ -67,7 +68,7 @@ export class CommandUserCreate {
     }
     const created = result.unwrap();
     this.presenter.presentInvitedUser({
-      email: options.email,
+      email: created.user.email,
       pool: target.poolName,
       groups: created.groups,
       local: false,

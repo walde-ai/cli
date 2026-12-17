@@ -148,7 +148,8 @@ export class FormatPresenterV1 implements IFormatPresenter {
   public async requestDeleteConfirmation(formatId: string): Promise<boolean> {
     return this.prompt.confirm(
       `Delete format ${formatId}? The format definition will be deleted; existing posts are not deleted.`,
-      false
+      false,
+      { skipFlag: '--confirm' }
     );
   }
 

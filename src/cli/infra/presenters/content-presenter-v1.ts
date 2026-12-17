@@ -177,6 +177,8 @@ export class ContentPresenterV1 implements IContentPresenter {
     } else {
       console.log(CliTheme.accent(`✓ ${successCount} files pushed successfully`));
       console.log(CliTheme.error(`✗ ${errorCount} files failed`));
+      // A push with failed files is a failed command, as showError is.
+      process.exitCode = 1;
       
       // Show failed files with their errors
       if (this.failedFiles.length > 0) {

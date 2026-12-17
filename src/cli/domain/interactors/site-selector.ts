@@ -1,4 +1,5 @@
 import { Site } from '@walde.ai/sdk';
+import { UserError } from '@/cli/domain/exceptions';
 
 /**
  * Sentinel returned by site presenters when the user chooses to create a new site.
@@ -71,7 +72,7 @@ export class SiteSelector {
     const createResult = await walde.sites().create({ name, region }).resolve();
     if (createResult.isErr()) {
       this.presenter.showSiteCreationError(createResult.unwrapErr());
-      throw new Error(`Failed to create site: ${createResult.unwrapErr()}`);
+      throw new UserError(`Failed to create site: ${createResult.unwrapErr()}`);
     }
     const siteResult = createResult.unwrap();
     this.presenter.showSiteCreated(siteResult);

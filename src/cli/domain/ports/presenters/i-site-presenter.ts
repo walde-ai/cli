@@ -16,6 +16,7 @@ export interface ISitePresenter {
   presentProvisioningFailed(): void;
   requestDeleteConfirmation(siteId: string): Promise<boolean>;
   presentDeletionRequested(siteId: string): void;
+  presentAlreadyDeleted(siteId: string): void;
   presentSiteDeleted(): void;
   presentDeletionFailed(): void;
   presentDeletionCancelled(): void;

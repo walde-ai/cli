@@ -13,4 +13,11 @@ export interface IWorkspacePresenter {
   requestWorkingDirectory(defaultValue: string): Promise<string>;
   requestDistFolder(defaultValue: string): Promise<string>;
   presentInitSummary(config: ProjectWorkspaceConfig): void;
+  /** An npm install of one workspace package (path relative to the workspace) starts. */
+  presentInstallStart(packagePath: string): void;
+  presentInstallSuccess(packagePath: string): void;
+  /** One install failed with its cause; the interactor then fails with the commands that finish it. */
+  presentInstallFailure(packagePath: string, message: string): void;
+  /** `--skip-install` was given: names the packages the user must install before `walde dev`. */
+  presentInstallSkipped(packagePaths: readonly string[]): void;
 }

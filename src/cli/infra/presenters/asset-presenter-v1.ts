@@ -27,12 +27,16 @@ export class AssetPresenterV1 implements IAssetPresenter {
     console.log(`✓ Deleted asset '${key}'`);
   }
 
+  public showNothingToDelete(key: string): void {
+    console.log(CliTheme.soft(`No asset '${key}' on this site; nothing to delete.`));
+  }
+
   public showRenamed(oldKey: string, newKey: string): void {
     console.log(`✓ Renamed asset '${oldKey}' to '${newKey}'`);
   }
 
   public async requestDeleteConfirmation(key: string): Promise<boolean> {
-    return this.prompt.confirm(`Are you sure you want to delete asset '${key}'? This cannot be undone.`, false);
+    return this.prompt.confirm(`Are you sure you want to delete asset '${key}'? This cannot be undone.`, false, { skipFlag: '--confirm' });
   }
 
   public presentDeletionCancelled(): void {
@@ -92,6 +96,8 @@ export class AssetPresenterV1 implements IAssetPresenter {
     }
 
     if (errorCount > 0) {
+      // A partial upload is a failed upload.
+      process.exitCode = 1;
       console.log();
       console.log(CliTheme.error('✗ Failed uploads:'));
       for (const { fileName, error } of this.errors) {
@@ -102,6 +108,8 @@ export class AssetPresenterV1 implements IAssetPresenter {
 
   public showError(message: string): void {
     console.error(CliTheme.error(`✗ ${message}`));
+    // A reported error is a failed command: exit 1 once the command returns.
+    process.exitCode = 1;
   }
 
   public showWarning(message: string): void {

@@ -23,6 +23,8 @@ export class KnowledgeBasePresenterV1 implements IKnowledgeBasePresenter {
 
   public showError(message: string): void {
     console.error(CliTheme.error(`✗ Error: ${message}`));
+    // A reported error is a failed command: exit 1 once the command returns.
+    process.exitCode = 1;
   }
 
   public presentMatches(matches: KnowledgeBaseMatch[]): void {

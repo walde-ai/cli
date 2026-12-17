@@ -19,10 +19,12 @@ import { createApiCommandGroup } from './api/index';
 import { createTaskCommandGroup } from './task/index';
 import { createStoreCommandGroup } from './store/index';
 import { createUserPoolCommandGroup } from './user-pool/index';
+import { createPresetCommandGroup } from './preset/index';
 import { createUserCommand } from './user/index';
 import { createEnvCommandGroup } from './env/index';
 import { createDevCommandGroup } from './dev/index';
 import { createCloudCommandGroup } from './cloud/index';
+import { createDeployCommandGroup } from './deploy/index';
 import { DependencyFactory } from '@/cli/infra/factories/dependency-factory';
 import { withCommonOptions } from './common-options';
 
@@ -60,10 +62,12 @@ export function createProgram(factory: DependencyFactory): Command {
   program.addCommand(withCommonOptions(createTaskCommandGroup(factory.createTaskCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createStoreCommandGroup(factory.createStoreCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createUserPoolCommandGroup(factory.createUserPoolCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createPresetCommandGroup(factory.createPresetCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createUserCommand(factory.createUserCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createEnvCommandGroup(factory.createEnvCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createDevCommandGroup(factory.createDevCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createCloudCommandGroup(factory.createCloudCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createDeployCommandGroup(factory.createDeployCommandGroupDependencies())));
 
   return program;
 }

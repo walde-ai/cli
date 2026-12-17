@@ -117,6 +117,7 @@ export class UserPresenterV1 implements IUserPresenter {
     return await this.prompt.confirm(
       `Are you sure you want to delete user ${params.user} from pool '${params.pool}'? This cannot be undone.`,
       false,
+      { skipFlag: '--confirm' },
     );
   }
 

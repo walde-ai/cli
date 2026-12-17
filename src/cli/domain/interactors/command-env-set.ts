@@ -25,7 +25,7 @@ export interface StdinReader {
   readAll(): Promise<string>;
 }
 
-const defaultStdinReader: StdinReader = {
+export const defaultStdinReader: StdinReader = {
   isTTY: () => Boolean(process.stdin.isTTY),
   readAll: async () => {
     const chunks: Buffer[] = [];
@@ -36,7 +36,7 @@ const defaultStdinReader: StdinReader = {
   },
 };
 
-function stripSingleTrailingNewline(raw: string): string {
+export function stripSingleTrailingNewline(raw: string): string {
   if (raw.endsWith('\r\n')) {
     return raw.slice(0, -2);
   }

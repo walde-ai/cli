@@ -9,6 +9,7 @@ import {
   MakeWaldeWorkspace,
   ProjectWorkspaceConfig,
   renderAuthSummary,
+  renderCloudDeployChanges,
   type CloudApiAuthSummary,
 } from '@walde.ai/sdk';
 import { ResolveTarget } from './resolve-target';
@@ -163,6 +164,7 @@ export class CommandCloudPush {
     let warnings: string[] = [];
     let unconfiguredRequired: string[] = [];
     let authSummary: CloudApiAuthSummary | undefined;
+    let completedLine: string | undefined;
     await this.runStep(input.stepLabel, async () => {
       const result = await walde
         .site({ id: siteId })
@@ -183,7 +185,13 @@ export class CommandCloudPush {
       warnings = deployed.warnings ?? [];
       unconfiguredRequired = deployed.unconfiguredRequired ?? [];
       authSummary = deployed.authSummary;
+      if (deployed.deployState === 'completed') {
+        completedLine = `Cloud code deploy ${deployed.deployId} completed: ${renderCloudDeployChanges(deployed.changes)}`;
+      }
     });
+    if (completedLine !== undefined) {
+      this.presenter.presentStepInfo(completedLine);
+    }
 
     if (authSummary !== undefined) {
       const renderedSummary = renderAuthSummary(authSummary);

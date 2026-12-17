@@ -28,7 +28,7 @@ export class SitePresenterV1 implements ISitePresenter {
   ) {}
 
   public async requestSiteName(): Promise<string> {
-    return this.prompt.text('Site name (optional):');
+    return this.prompt.text('Site name (optional):', { flag: 'the [site-name] argument' });
   }
 
   public async requestSiteSelection(sites: Site[]): Promise<string> {
@@ -37,7 +37,7 @@ export class SitePresenterV1 implements ISitePresenter {
       value: site.id
     }));
 
-    return this.prompt.select('Select a site:', choices);
+    return this.prompt.select('Select a site:', choices, { flag: '--id <siteId> or --name <name>' });
   }
 
   public presentDisambiguationNotice(count: number, name: string): void {
@@ -164,11 +164,15 @@ export class SitePresenterV1 implements ISitePresenter {
   }
 
   public async requestDeleteConfirmation(siteId: string): Promise<boolean> {
-    return this.prompt.confirm(`Are you sure you want to delete site ${siteId}? This cannot be undone.`, false);
+    return this.prompt.confirm(`Are you sure you want to delete site ${siteId}? This cannot be undone.`, false, { skipFlag: '--confirm' });
   }
 
   public presentDeletionRequested(siteId: string): void {
     console.log(CliTheme.accent(`✓ Site deletion requested: ${siteId}`));
+  }
+
+  public presentAlreadyDeleted(siteId: string): void {
+    console.log(CliTheme.soft(`Site ${siteId} is already deleted; nothing to do.`));
   }
 
   public presentSiteDeleted(): void {

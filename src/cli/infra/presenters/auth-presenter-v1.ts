@@ -1,4 +1,4 @@
-import { IAuthPresenter, AuthErrorCode } from '@/cli/domain/ports/presenters/i-auth-presenter';
+import { IAuthPresenter, AuthErrorCode, AuthSuccess } from '@/cli/domain/ports/presenters/i-auth-presenter';
 import { ISpinnerComponent } from '@/cli/domain/ports/presenters/components/i-spinner-component';
 import { IPromptComponent } from '@/cli/domain/ports/presenters/components/i-prompt-component';
 import { PresenterConfig } from '@/cli/domain/ports/presenters/presenter-config';
@@ -18,7 +18,7 @@ export class AuthPresenterV1 implements IAuthPresenter {
    * Request username from user
    */
   public async requestUser(): Promise<string> {
-    return this.prompt.text('Username:');
+    return this.prompt.text('Username:', { flag: '--user <email>' });
   }
 
   /**
@@ -52,8 +52,13 @@ export class AuthPresenterV1 implements IAuthPresenter {
   /**
    * Indicate successful authentication
    */
-  public succeed(): void {
+  public succeed(success: AuthSuccess): void {
     this.spinner.stop();
+    if (success === AuthSuccess.PASSWORD_CHANGED) {
+      console.log(CliTheme.accent('Password changed'));
+    } else if (success === AuthSuccess.NEW_PASSWORD_NOT_NEEDED) {
+      console.log(CliTheme.accent('No password change was needed'));
+    }
     console.log(CliTheme.accent('Authentication successful'));
   }
 

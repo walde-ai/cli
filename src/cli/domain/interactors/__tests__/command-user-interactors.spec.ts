@@ -50,7 +50,7 @@ const SAMPLE_USER: SiteUserSummary = {
 };
 
 describe('CommandUser* interactors', () => {
-  it('CommandUserCreate invites deployed and --local users with attributes and groups', async () => {
+  it('CommandUserCreate invites deployed and --local users with attributes and groups, echoing the stored email', async () => {
     const presenter = makeStubPresenter();
     const createResolve = vi.fn(async () => ok({ user: SAMPLE_USER, groups: ['admin'] }));
     const groupsFn = vi.fn(() => ({ create: () => ({ resolve: createResolve }) }));
@@ -70,8 +70,9 @@ describe('CommandUser* interactors', () => {
     };
 
     const resolver = { execute: vi.fn(async () => deployedTarget) } as unknown as ResolveUserPoolTarget;
+    // Typed with capitals: the confirmation echoes the address the pool stored.
     await new CommandUserCreate(resolver, presenter).execute({
-      email: 'alice@acme.com',
+      email: 'Alice@Acme.com',
       name: 'Alice',
       groups: ['admin'],
       attributes: ['department=Eng'],

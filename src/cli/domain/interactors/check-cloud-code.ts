@@ -9,6 +9,18 @@ export const LEGACY_STORE_ACCESS_HEADER =
 export const CLOUD_TYPECHECK_PUSH_FAILURE_HEADER =
   'The cloud code does not type-check, so nothing was deployed.';
 
+/**
+ * Printed after the compiler output when it fails to resolve a Node.js
+ * built-in: a cloud package without `@types/node` (any scaffold older than
+ * the one `walde init` writes today) cannot import `node:crypto` or name
+ * `Buffer`, although the task runtime provides them.
+ */
+export const NODE_TYPES_HINT =
+  'Node.js built-ins need their type declarations: run `npm install --save-dev @types/node@22` in dev/cloud.';
+
+const MISSING_NODE_TYPES_PATTERN =
+  /Cannot find module '(node:[^']+|fs|path|crypto|os|url|util|stream|http|https|zlib|child_process|buffer|events)'|Cannot find name '(process|Buffer|require|__dirname|__filename|NodeJS)'/;
+
 export type CloudCodeCheckFailureKind = 'legacy' | 'typecheck';
 
 /**
@@ -77,6 +89,9 @@ export class CheckCloudCode {
       const rawLines = typeCheck.output
         .split(/\r?\n/)
         .filter((line): boolean => line.trim().length > 0);
+      if (rawLines.some((line): boolean => MISSING_NODE_TYPES_PATTERN.test(line))) {
+        rawLines.push(NODE_TYPES_HINT);
+      }
       const indented = rawLines.map((line): string => `  ${line}`).join('\n');
       const message = indented.length > 0
         ? `${CLOUD_TYPECHECK_PUSH_FAILURE_HEADER}\n${indented}`

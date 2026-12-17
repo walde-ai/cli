@@ -8,6 +8,7 @@ import { resolve } from 'path';
 import { stat } from 'fs/promises';
 import { UserError } from '@/cli/domain/exceptions';
 import { ProjectWorkspaceConfig } from '@walde.ai/sdk';
+import { describeError } from '@/cli/domain/utils/describe-error';
 
 /**
  * Command interactor for UI push operations
@@ -42,7 +43,10 @@ export class CommandUiPush {
       }
 
       const resolvedUiPath = resolve(uiPath);
-      const stats = await stat(resolvedUiPath);
+      const stats = await stat(resolvedUiPath).catch(() => undefined);
+      if (stats === undefined) {
+        throw new UserError(`UI path ${uiPath} does not exist`);
+      }
       if (!stats.isDirectory()) {
         throw new UserError(`UI path ${uiPath} is not a directory`);
       }
@@ -100,7 +104,7 @@ export class CommandUiPush {
         } else {
           this.presenter.stopLoading();
         }
-        this.presenter.showError(result.unwrapErr().message);
+        this.presenter.showError(describeError(result.unwrapErr()));
         return;
       }
       

@@ -46,15 +46,22 @@ export class FrontendContentPresenterV1 implements IFrontendContentPresenter {
   }
 
   /**
-   * Present individual content part based on type
+   * Present individual content part based on its format part's type. A part
+   * is `{ formatPart: { name }, data }`: the type is the format part's name
+   * and the value is the data.
    */
   private presentPart(part: any): void {
-    if (part.data === 'markdown') {
-      this.presentMarkdown(part.formatPart);
-    } else if (part.data === 'keyvalue') {
-      this.presentKeyValue(part.formatPart);
-    } else if (typeof part.formatPart === 'string') {
-      this.presentString(part.formatPart);
+    const type: unknown = part?.formatPart?.name;
+    const data: unknown = part?.data;
+    if (type === 'markdown' && typeof data === 'string') {
+      this.presentMarkdown(data);
+    } else if (type === 'keyvalue') {
+      this.presentKeyValue(data);
+    } else if ((type === 'string' || type === 'text') && typeof data === 'string') {
+      this.presentString(data);
+    } else if (typeof type === 'string') {
+      console.log(`   Type: ${type}`);
+      console.log(`   Value: ${this.formatValue(data)}`);
     } else {
       console.log('   Raw:', JSON.stringify(part, null, 2));
     }
@@ -72,14 +79,18 @@ export class FrontendContentPresenterV1 implements IFrontendContentPresenter {
   /**
    * Present key-value content
    */
-  private presentKeyValue(content: any): void {
+  private presentKeyValue(content: unknown): void {
     console.log('   Type: Key-Value');
-    if (typeof content === 'object') {
-      Object.entries(content).forEach(([key, value]) => {
-        console.log(`   ${key}: ${value}`);
+    if (content !== null && typeof content === 'object') {
+      const entries = Object.entries(content);
+      if (entries.length === 0) {
+        console.log('   (empty)');
+      }
+      entries.forEach(([key, value]) => {
+        console.log(`   ${key}: ${this.formatValue(value)}`);
       });
     } else {
-      console.log(`   Value: ${content}`);
+      console.log(`   Value: ${this.formatValue(content)}`);
     }
   }
 
@@ -89,6 +100,13 @@ export class FrontendContentPresenterV1 implements IFrontendContentPresenter {
   private presentString(content: string): void {
     console.log('   Type: String');
     console.log(`   Value: ${content}`);
+  }
+
+  /**
+   * Render a value on one line: strings as they are, anything else as JSON.
+   */
+  private formatValue(value: unknown): string {
+    return typeof value === 'string' ? value : JSON.stringify(value);
   }
 
   /**

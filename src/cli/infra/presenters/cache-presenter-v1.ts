@@ -26,6 +26,8 @@ export class CachePresenterV1 implements ICachePresenter {
 
   public showError(message: string): void {
     console.error(CliTheme.error(`✗ ${message}`));
+    // A reported error is a failed command: exit 1 once the command returns.
+    process.exitCode = 1;
   }
 
   public showWarning(message: string): void {

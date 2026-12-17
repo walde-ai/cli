@@ -9,6 +9,7 @@ import { resolve, basename } from 'path';
 import { stat } from 'fs/promises';
 import { UserError } from '@/cli/domain/exceptions';
 import { ProjectWorkspaceConfig } from '@walde.ai/sdk';
+import { describeError } from '@/cli/domain/utils/describe-error';
 
 export class CommandAssetPush {
   constructor(
@@ -75,7 +76,7 @@ export class CommandAssetPush {
         .resolve();
 
       if (result.isErr()) {
-        this.presenter.showError(result.unwrapErr().message);
+        this.presenter.showError(describeError(result.unwrapErr()));
         return;
       }
 

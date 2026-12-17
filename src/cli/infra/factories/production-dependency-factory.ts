@@ -1,3 +1,5 @@
+import type { PresetCommandGroupDependencies } from '@/cli/infra/commands/preset/index';
+import { createPresetSiteResolver } from '@/cli/domain/interactors/preset-redirect';
 import { DependencyFactory } from './dependency-factory';
 import { SiteCommandGroupDependencies } from '@/cli/infra/commands/site/index';
 import { ContentCommandGroupDependencies } from '@/cli/infra/commands/content/index';
@@ -23,12 +25,13 @@ import { UserCommandGroupDependencies } from '@/cli/infra/commands/user/index';
 import { EnvCommandGroupDependencies } from '@/cli/infra/commands/env/index';
 import { DevCommandGroupDependencies } from '@/cli/infra/commands/dev/index';
 import { CloudCommandGroupDependencies } from '@/cli/infra/commands/cloud/index';
+import { DeployCommandGroupDependencies } from '@/cli/infra/commands/deploy/index';
 import { ICredentialsRepoFactory } from '@/cli/domain/ports/in/i-credentials-repo-factory';
 import { ConfigLoaderFactory } from '@/cli/infra/factories/index';
 import { PresenterFactory } from '@/cli/infra/presenters/presenter-factory';
 import { JWTCredentialParser } from '@/cli/infra/adapters/out/jwt-credential-parser';
 import { ApiProjectRepository } from '@/cli/infra/adapters/api-project-repository';
-import { NodeProcessSpawner, SdkWorkspaceRootResolver, CloudDependencyInstaller, TscCloudTypeChecker } from '@/cli/infra/adapters/out';
+import { NodeProcessSpawner, SdkWorkspaceRootResolver, CloudDependencyInstaller, NpmPackageInstaller, TscCloudTypeChecker } from '@/cli/infra/adapters/out';
 /**
  * Production dependency factory that creates dependencies using production services
  */
@@ -189,6 +192,7 @@ export class ProductionDependencyFactory implements DependencyFactory {
       init: {
         credentialsProvider: this.createCredentialsRepo(),
         configLoader: ConfigLoaderFactory.Create(),
+        packageInstaller: new NpmPackageInstaller(),
       },
     };
   }
@@ -361,6 +365,15 @@ export class ProductionDependencyFactory implements DependencyFactory {
     };
   }
 
+  createPresetCommandGroupDependencies(): PresetCommandGroupDependencies {
+    const resolveSite = createPresetSiteResolver({
+      credentialsProvider: this.createCredentialsRepo(),
+      configLoader: ConfigLoaderFactory.Create(),
+      projectRepository: this.createProjectRepository(),
+    });
+    return { add: { resolveSite }, info: { resolveSite } };
+  }
+
   createUserCommandGroupDependencies(): UserCommandGroupDependencies {
     return {
       credentialsProvider: this.createCredentialsRepo(),
@@ -397,6 +410,13 @@ export class ProductionDependencyFactory implements DependencyFactory {
     };
   }
 
+  createDeployCommandGroupDependencies(): DeployCommandGroupDependencies {
+    return {
+      credentialsProvider: this.createCredentialsRepo(),
+      configLoader: ConfigLoaderFactory.Create(),
+    };
+  }
+
   createCloudCommandGroupDependencies(): CloudCommandGroupDependencies {
     const pushDeps = {
       credentialsProvider: this.createCredentialsRepo(),
@@ -409,6 +429,17 @@ export class ProductionDependencyFactory implements DependencyFactory {
       push: pushDeps,
       api: {
         push: pushDeps,
+      },
+      deploy: {
+        credentialsProvider: pushDeps.credentialsProvider,
+        configLoader: pushDeps.configLoader,
+        projectRepository: pushDeps.projectRepository,
+      },
+      error: {
+        credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
+        presenter: PresenterFactory.createCloudErrorPresenter(),
+        projectRepository: this.createProjectRepository(),
       },
     };
   }

@@ -1,3 +1,4 @@
+import type { PresetCommandGroupDependencies } from '@/cli/infra/commands/preset/index';
 import { SiteCommandGroupDependencies } from '@/cli/infra/commands/site/index';
 import { ContentCommandGroupDependencies } from '@/cli/infra/commands/content/index';
 import { UiCommandGroupDependencies } from '@/cli/infra/commands/ui/index';
@@ -22,6 +23,7 @@ import { UserCommandGroupDependencies } from '@/cli/infra/commands/user/index';
 import { EnvCommandGroupDependencies } from '@/cli/infra/commands/env/index';
 import { DevCommandGroupDependencies } from '@/cli/infra/commands/dev/index';
 import { CloudCommandGroupDependencies } from '@/cli/infra/commands/cloud/index';
+import { DeployCommandGroupDependencies } from '@/cli/infra/commands/deploy/index';
 
 /**
  * Factory interface for creating command group dependencies
@@ -47,8 +49,10 @@ export interface DependencyFactory {
   createTaskCommandGroupDependencies(): TaskCommandGroupDependencies;
   createStoreCommandGroupDependencies(): StoreCommandGroupDependencies;
   createUserPoolCommandGroupDependencies(): UserPoolCommandGroupDependencies;
+  createPresetCommandGroupDependencies(): PresetCommandGroupDependencies;
   createUserCommandGroupDependencies(): UserCommandGroupDependencies;
   createEnvCommandGroupDependencies(): EnvCommandGroupDependencies;
   createDevCommandGroupDependencies(): DevCommandGroupDependencies;
   createCloudCommandGroupDependencies(): CloudCommandGroupDependencies;
+  createDeployCommandGroupDependencies(): DeployCommandGroupDependencies;
 }

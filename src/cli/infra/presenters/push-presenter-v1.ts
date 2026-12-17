@@ -1,3 +1,4 @@
+import { WaldeCloudDeployError } from '@walde.ai/sdk';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
 import { CliTheme } from './cli-theme';
 
@@ -29,9 +30,16 @@ export class PushPresenterV1 implements IPushPresenter {
 
   public failStep(error: Error): void {
     process.stdout.write(`\r${CliTheme.error('✗')} ${this.currentLabel} ${CliTheme.error(error.message)}\n`);
+    // A refused, failed or unconfirmed deploy names the command that reads
+    // it again, with the id the error carries.
+    if (error instanceof WaldeCloudDeployError && error.deployId) {
+      process.stdout.write(`  Read this deploy again with: walde cloud deploy status ${error.deployId}\n`);
+    }
   }
 
   public presentError(error: Error): void {
     console.error(CliTheme.error(`Error: ${error.message}`));
+    // A reported error is a failed command, as the content presenter does.
+    process.exitCode = 1;
   }
 }

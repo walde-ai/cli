@@ -11,6 +11,7 @@ export interface IAssetPresenter {
    * Show the delete result naming the removed key.
    */
   showDeleted(key: string): void;
+  showNothingToDelete(key: string): void;
 
   /**
    * Show the rename result naming the old and new keys.

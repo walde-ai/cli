@@ -5,9 +5,11 @@ import { WorkspaceConfigRepo, ProjectWorkspaceConfig } from '@walde.ai/sdk';
 import { ResolveTarget } from './resolve-target';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { UserError } from '@/cli/domain/exceptions';
+import { describeError } from '@/cli/domain/utils/describe-error';
 
 /**
- * Command interactor for `walde asset delete <key>`. Removes the asset and
+ * Command interactor for `walde asset delete <key>`. A key the asset manifest
+ * does not hold is a no-op that says so; otherwise removes the asset and
  * its manifest entry (the platform deletes the underlying object), then
  * invalidates the site's cache unless suppressed.
  */
@@ -21,12 +23,6 @@ export class CommandAssetDelete {
   ) {}
 
   async execute(options: { key: string; siteId?: string; target?: string; confirm?: boolean; noCacheInvalidation?: boolean }): Promise<void> {
-    const confirmed = options.confirm || await this.presenter.requestDeleteConfirmation(options.key);
-    if (!confirmed) {
-      this.presenter.presentDeletionCancelled();
-      return;
-    }
-
     if (options.key.includes('..') || options.key.startsWith('/')) {
       throw new UserError('Asset key must not contain ".." or start with "/"');
     }
@@ -56,11 +52,25 @@ export class CommandAssetDelete {
       s3ClientFactory: config.s3ClientFactory
     });
 
-    this.presenter.showStarting(options.key);
+    // The delete event succeeds for a key the manifest does not hold, so the
+    // manifest is read first: deleting a missing asset is a no-op (exit 0)
+    // that says so. A failed read is left to the delete request.
+    const manifest = await walde.site({ id: siteId }).assets().resolve().catch(() => undefined);
+    if (manifest !== undefined && manifest.isOk()
+      && !manifest.value.entries.some((entry) => entry.key === options.key)) {
+      this.presenter.showNothingToDelete(options.key);
+      return;
+    }
+
+    const confirmed = options.confirm || await this.presenter.requestDeleteConfirmation(options.key);
+    if (!confirmed) {
+      this.presenter.presentDeletionCancelled();
+      return;
+    }
 
     const result = await walde.site({ id: siteId }).asset({ key: options.key }).delete().resolve();
     if (result.isErr()) {
-      this.presenter.showError(result.unwrapErr().message);
+      this.presenter.showError(describeError(result.unwrapErr()));
       return;
     }
 

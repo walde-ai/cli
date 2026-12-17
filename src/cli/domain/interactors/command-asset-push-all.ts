@@ -9,6 +9,7 @@ import { resolve } from 'path';
 import { stat } from 'fs/promises';
 import { UserError } from '@/cli/domain/exceptions';
 import { ProjectWorkspaceConfig } from '@walde.ai/sdk';
+import { describeError } from '@/cli/domain/utils/describe-error';
 
 export class CommandAssetPushAll {
   constructor(
@@ -98,7 +99,7 @@ export class CommandAssetPushAll {
         } else {
           this.presenter.stopLoading();
         }
-        this.presenter.showError(result.unwrapErr().message);
+        this.presenter.showError(describeError(result.unwrapErr()));
         return;
       }
 

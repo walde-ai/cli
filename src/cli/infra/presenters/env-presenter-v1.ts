@@ -130,6 +130,7 @@ export class EnvPresenterV1 implements IEnvPresenter {
     return await this.prompt.confirm(
       `Delete the value of ${name}? The Cloud APIs that use it will no longer find it.`,
       false,
+      { skipFlag: '--confirm' },
     );
   }
 
@@ -137,6 +138,7 @@ export class EnvPresenterV1 implements IEnvPresenter {
     return await this.prompt.confirm(
       'Rotate the encryption key of this site and re-encrypt all secrets?',
       false,
+      { skipFlag: '--confirm' },
     );
   }
 }

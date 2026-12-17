@@ -20,7 +20,7 @@ export class ProjectPresenterV1 implements IProjectPresenter {
   // --- create project ---
 
   public async requestProjectName(): Promise<string> {
-    return this.prompt.text('Project name:');
+    return this.prompt.text('Project name:', { flag: '--name <name>' });
   }
 
   public presentCreatedProject(projectId: string, name: string): void {
@@ -68,7 +68,7 @@ export class ProjectPresenterV1 implements IProjectPresenter {
   // --- delete project ---
 
   public async requestDeleteConfirmation(projectId: string): Promise<boolean> {
-    return this.prompt.confirm(`Are you sure you want to delete project ${projectId}? This cannot be undone.`, false);
+    return this.prompt.confirm(`Are you sure you want to delete project ${projectId}? This cannot be undone.`, false, { skipFlag: '--confirm' });
   }
 
   public startProjectDeletion(projectId: string): void {
@@ -99,15 +99,15 @@ export class ProjectPresenterV1 implements IProjectPresenter {
       ...sites.map(site => ({ name: `${site.name} (${site.id})`, value: site.id })),
       { name: 'Create new site', value: CREATE_NEW_SITE_SENTINEL }
     ];
-    return this.prompt.select('Select a site:', choices);
+    return this.prompt.select('Select a site:', choices, { flag: '--site-id <siteId> or --create-site <name>' });
   }
 
   public async requestNewSiteName(): Promise<string> {
-    return this.prompt.text('Name for new site:');
+    return this.prompt.text('Name for new site:', { flag: '--create-site <name>' });
   }
 
   public async requestNewSiteRegion(): Promise<string> {
-    return this.prompt.text('AWS region for new site (e.g. us-east-1):');
+    return this.prompt.text('AWS region for new site (e.g. us-east-1):', { flag: '--region <region>' });
   }
 
   public startSiteCreation(name: string): void {
@@ -121,6 +121,6 @@ export class ProjectPresenterV1 implements IProjectPresenter {
 
   public showSiteCreationError(error: any): void {
     this.spinner.stop();
-    console.log(CliTheme.error(`✗ Site creation failed: ${error?.message ?? String(error)}`));
+    console.error(CliTheme.error(`✗ Site creation failed: ${error?.message ?? String(error)}`));
   }
 }

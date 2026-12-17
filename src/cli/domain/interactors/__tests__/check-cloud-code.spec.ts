@@ -9,6 +9,7 @@ import {
   CLOUD_TYPECHECK_PUSH_FAILURE_HEADER,
   CloudCodeCheckError,
   LEGACY_STORE_ACCESS_HEADER,
+  NODE_TYPES_HINT,
 } from '@/cli/domain/interactors/check-cloud-code';
 import type { ICloudTypeChecker } from '@/cli/domain/ports/out/cloud-type-checker';
 
@@ -105,5 +106,34 @@ describe('CheckCloudCode', () => {
       'dev/cloud/src/apis/remove-lead.ts(18,9): error TS2684: missing permission',
       'dev/cloud/src/apis/other.ts(4,3): error TS2345: bad argument',
     ]);
+  });
+
+  it.each([
+    "dev/cloud/src/tasks/env-probe.ts(1,28): error TS2307: Cannot find module 'node:crypto' or its corresponding type declarations.",
+    "dev/cloud/src/tasks/qa-leak.ts(2,21): error TS2307: Cannot find module 'fs' or its corresponding type declarations.",
+    "dev/cloud/src/tasks/hash.ts(3,9): error TS2580: Cannot find name 'Buffer'. Do you need to install type definitions for node?",
+  ])('ends a failure that misses the Node.js type declarations with the @types/node hint: %s', async (line) => {
+    const check = vi.fn(async () => ({ passed: false, output: line }));
+    const typeChecker: ICloudTypeChecker = { check, watch: vi.fn() };
+
+    const caught = await new CheckCloudCode(typeChecker)
+      .execute({ workspaceRoot: workspace, cloudDirectory: path.join(workspace, 'dev/cloud') })
+      .catch((error: unknown) => error) as CloudCodeCheckError;
+
+    expect(caught.detailLines).toEqual([line, NODE_TYPES_HINT]);
+    expect(caught.message.endsWith(`  ${NODE_TYPES_HINT}`)).toBe(true);
+    expect(NODE_TYPES_HINT).toContain('@types/node');
+  });
+
+  it('adds no hint when the failure has nothing to do with Node.js built-ins', async () => {
+    const line = "dev/cloud/src/tasks/a.ts(1,1): error TS2307: Cannot find module 'left-pad' or its corresponding type declarations.";
+    const check = vi.fn(async () => ({ passed: false, output: line }));
+    const typeChecker: ICloudTypeChecker = { check, watch: vi.fn() };
+
+    const caught = await new CheckCloudCode(typeChecker)
+      .execute({ workspaceRoot: workspace, cloudDirectory: path.join(workspace, 'dev/cloud') })
+      .catch((error: unknown) => error) as CloudCodeCheckError;
+
+    expect(caught.detailLines).toEqual([line]);
   });
 });
