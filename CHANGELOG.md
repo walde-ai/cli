@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/accelerates-it/walde/compare/v0.6.0...v0.7.0) (2026-12-17)
+
+
+### Features
+
+* Walde Ledger — store extensions, chart of accounts, ledger (spec issues/2026-12-17-walde-ledger) ([#1833](https://github.com/accelerates-it/walde/issues/1833)) ([9f21b45](https://github.com/accelerates-it/walde/commit/9f21b45a45e8e350e632278a0cb0d3a3a0eaef00))
+
 ## [0.6.0](https://github.com/accelerates-it/walde/compare/v0.5.0...v0.6.0) (2026-12-17)
 
 

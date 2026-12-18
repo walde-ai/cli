@@ -6,7 +6,7 @@ import { UserError } from '@/cli/domain/exceptions';
 import { ResolveTarget } from '@/cli/domain/interactors/resolve-target';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { IStorePresenter } from '@/cli/domain/ports/presenters/i-store-presenter';
-import { findStoreSummary, resolveStoreCommandContext } from './store-command-context';
+import { describeStoreItemKey, findStoreSummary, resolveStoreCommandContext } from './store-command-context';
 
 export interface CommandStorePutOptions {
   storeName: string;
@@ -96,7 +96,11 @@ export class CommandStorePut {
     }
 
     const saved = result.unwrap();
-    const keyValue = String(saved[lookup.store.partitionKey] ?? '');
+    const sortKeyName = lookup.store.sortKey ?? '';
+    const keyValue = describeStoreItemKey(
+      String(saved[lookup.store.partitionKey] ?? ''),
+      sortKeyName === '' ? undefined : String(saved[sortKeyName] ?? ''),
+    );
     this.presenter.presentDocumentSaved({ storeName: options.storeName, keyValue });
   }
 }

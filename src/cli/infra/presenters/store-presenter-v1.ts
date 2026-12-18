@@ -74,6 +74,25 @@ export function parseSchemaMismatchIssues(errorMessage: string): string[] {
   });
 }
 
+/** The SORT KEY cell of `walde store list`: the attribute, or a dash for none. */
+export function formatStoreSortKey(store: Pick<SiteStoreSummary, 'sortKey'>): string {
+  return store.sortKey !== undefined && store.sortKey !== '' ? store.sortKey : '-';
+}
+
+/**
+ * The INDEXES cell of `walde store list`: the index names, comma-separated,
+ * each followed by `(creating)` while DynamoDB builds it, or a dash for none.
+ */
+export function formatStoreIndexes(store: Pick<SiteStoreSummary, 'indexes'>): string {
+  const indexes = store.indexes ?? [];
+  if (indexes.length === 0) {
+    return '-';
+  }
+  return indexes
+    .map((index): string => (index.status === 'creating' ? `${index.name} (creating)` : index.name))
+    .join(', ');
+}
+
 function formatApproximateCount(count: number): string {
   if (count === 0) {
     return '0';
@@ -93,7 +112,9 @@ export class StorePresenterV1 implements IStorePresenter {
     const table = new Table({
       head: [
         CliTheme.accent('NAME'),
-        CliTheme.accent('KEY'),
+        CliTheme.accent('PARTITION KEY'),
+        CliTheme.accent('SORT KEY'),
+        CliTheme.accent('INDEXES'),
         CliTheme.accent('DOCUMENTS'),
         CliTheme.accent('TERMINATION PROTECTION'),
         CliTheme.accent('SCHEMA'),
@@ -111,6 +132,8 @@ export class StorePresenterV1 implements IStorePresenter {
       table.push([
         CliTheme.body(store.name),
         CliTheme.body(store.partitionKey),
+        CliTheme.body(formatStoreSortKey(store)),
+        CliTheme.body(formatStoreIndexes(store)),
         CliTheme.body(formatApproximateCount(store.approximateItemCount)),
         CliTheme.body(store.terminationProtection ? 'Enabled' : 'Disabled'),
         CliTheme.body(store.schemaVersion !== '' ? store.schemaVersion : 'Any'),

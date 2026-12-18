@@ -45,6 +45,8 @@ const LEADS_SUMMARY: SiteStoreSummary = {
   name: 'leads',
   tableName: 'site-1-store-leads',
   partitionKey: 'email',
+  sortKey: '',
+  indexes: [],
   terminationProtection: true,
   schemaVersion: '2026-12-05',
   schemaVersionCount: 1,
@@ -53,6 +55,15 @@ const LEADS_SUMMARY: SiteStoreSummary = {
   approximateSizeBytes: 393216,
   createdAt: '2026-12-05T10:00:00.000Z',
   updatedAt: '2026-12-05T10:00:00.000Z',
+};
+
+const INVOICES_SUMMARY: SiteStoreSummary = {
+  ...LEADS_SUMMARY,
+  name: 'invoices',
+  tableName: 'site-1-store-invoices',
+  partitionKey: 'customerId',
+  sortKey: 'invoiceId',
+  indexes: [{ name: 'byStatus', partitionKey: 'status', sortKey: 'issuedAt', status: 'active' }],
 };
 
 function makePresenter(): IStorePresenter {
@@ -278,5 +289,60 @@ describe('CLI store browse interactors', () => {
     await del.execute({ storeName: 'leads', key: 'ada@example.com', confirm: true, siteId: 'site-1' });
     expect(deleteResolve).toHaveBeenCalledTimes(1);
     expect(presenter.presentDocumentDeleted).toHaveBeenCalledWith({ storeName: 'leads', keyValue: 'ada@example.com' });
+  });
+
+  it('CommandStoreGet and CommandStoreDelete address a store with a sort key by both values and require --sort-key', async () => {
+    const presenter = makePresenter();
+    const deps = makeDeps(presenter);
+    const itemSpy = vi.fn((_key: Record<string, string>) => ({
+      get: () => ({ resolve: async () => ok(none()) }),
+      delete: () => ({ resolve: async () => ok(undefined) }),
+    }));
+    vi.mocked(MakeWaldeAdmin).mockReturnValue({
+      site: () => ({
+        stores: () => ({
+          list: () => ({ resolve: async () => ok([LEADS_SUMMARY, INVOICES_SUMMARY]) }),
+          store: () => ({ item: itemSpy }),
+        }),
+      }),
+    } as unknown as WaldeAdmin);
+
+    const get = new CommandStoreGet(
+      deps.credentialsProvider,
+      presenter,
+      deps.workspaceConfigRepo,
+      deps.resolveTarget,
+      deps.configLoader,
+    );
+    const del = new CommandStoreDelete(
+      deps.credentialsProvider,
+      presenter,
+      deps.workspaceConfigRepo,
+      deps.resolveTarget,
+      deps.configLoader,
+    );
+
+    await get.execute({ storeName: 'invoices', key: 'cus_rossi', sortKey: '2026-0042', siteId: 'site-1' });
+    expect(itemSpy).toHaveBeenLastCalledWith({ customerId: 'cus_rossi', invoiceId: '2026-0042' });
+    expect(presenter.presentDocumentNotFound).toHaveBeenCalledWith({
+      storeName: 'invoices',
+      partitionKey: 'customerId / invoiceId',
+      key: 'cus_rossi / 2026-0042',
+    });
+
+    await expect(get.execute({ storeName: 'invoices', key: 'cus_rossi', siteId: 'site-1' })).rejects.toThrow(
+      'The store "invoices" has the sort key "invoiceId"; pass it with --sort-key <value>.',
+    );
+    await expect(
+      get.execute({ storeName: 'leads', key: 'ada@example.com', sortKey: 'x', siteId: 'site-1' }),
+    ).rejects.toThrow('The store "leads" has no sort key');
+
+    await del.execute({ storeName: 'invoices', key: 'cus_rossi', sortKey: '2026-0042', confirm: true, siteId: 'site-1' });
+    expect(itemSpy).toHaveBeenLastCalledWith({ customerId: 'cus_rossi', invoiceId: '2026-0042' });
+    expect(presenter.presentDocumentDeleted).toHaveBeenCalledWith({ storeName: 'invoices', keyValue: 'cus_rossi / 2026-0042' });
+
+    await expect(
+      del.execute({ storeName: 'invoices', key: 'cus_rossi', confirm: true, siteId: 'site-1' }),
+    ).rejects.toThrow('pass it with --sort-key <value>.');
   });
 });

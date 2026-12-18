@@ -69,3 +69,40 @@ export async function findStoreSummary(input: {
   }
   return { kind: 'found', store };
 }
+
+/**
+ * The key object of one document, built from the command's values and the
+ * store's summary: the partition key alone for a store without a sort key,
+ * and both attributes for a store with one. `--sort-key` is required exactly
+ * when the store has a sort key; a missing or a superfluous one is a
+ * `UserError`, which exits with code 1.
+ */
+export function buildStoreItemKey(input: {
+  store: SiteStoreSummary;
+  key: string;
+  sortKey?: string;
+}): Record<string, string> {
+  const sortKeyName = input.store.sortKey ?? '';
+  if (sortKeyName === '') {
+    if (input.sortKey !== undefined) {
+      throw new UserError(
+        `The store "${input.store.name}" has no sort key; drop --sort-key and pass only --key <${input.store.partitionKey}>.`,
+      );
+    }
+    return { [input.store.partitionKey]: input.key };
+  }
+  if (input.sortKey === undefined || input.sortKey === '') {
+    throw new UserError(
+      `The store "${input.store.name}" has the sort key "${sortKeyName}"; pass it with --sort-key <value>.`,
+    );
+  }
+  return { [input.store.partitionKey]: input.key, [sortKeyName]: input.sortKey };
+}
+
+/**
+ * How a command names one document in its messages: the partition value, or
+ * `<partition value> / <sort value>` for a store with a sort key.
+ */
+export function describeStoreItemKey(key: string, sortKey?: string): string {
+  return sortKey === undefined || sortKey === '' ? key : `${key} / ${sortKey}`;
+}

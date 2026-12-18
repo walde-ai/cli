@@ -29,6 +29,10 @@ import { BriefPresenterV1 } from './brief-presenter-v1';
 import { KnowledgeBasePresenterV1 } from './knowledge-base-presenter-v1';
 import { FormatPresenterV1 } from './format-presenter-v1';
 import { StorePresenterV1 } from './store-presenter-v1';
+import { ChartPresenterV1 } from './chart-presenter-v1';
+import { LedgerPresenterV1 } from './ledger-presenter-v1';
+import type { ILedgerPresenter } from '@/cli/domain/ports/presenters/i-ledger-presenter';
+import type { IChartPresenter } from '@/cli/domain/ports/presenters/i-chart-presenter';
 import { CloudErrorPresenterV1 } from './cloud-error-presenter-v1';
 import { ICloudErrorPresenter } from '@/cli/domain/ports/presenters/i-cloud-error-presenter';
 import { EnvPresenterV1 } from './env-presenter-v1';
@@ -172,6 +176,20 @@ export class PresenterFactory {
   public static createStorePresenter(): IStorePresenter {
     const prompt = new DefaultPromptComponent();
     return new StorePresenterV1(prompt);
+  }
+
+  /**
+   * Create the presenter of `walde chart` and `walde account`
+   */
+  public static createChartPresenter(): IChartPresenter {
+    return new ChartPresenterV1();
+  }
+
+  /**
+   * Create the presenter of `walde ledger`
+   */
+  public static createLedgerPresenter(): ILedgerPresenter {
+    return new LedgerPresenterV1();
   }
 
   /**

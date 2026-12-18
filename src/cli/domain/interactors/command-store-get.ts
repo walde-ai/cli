@@ -4,11 +4,13 @@ import { UserError } from '@/cli/domain/exceptions';
 import { ResolveTarget } from '@/cli/domain/interactors/resolve-target';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { IStorePresenter } from '@/cli/domain/ports/presenters/i-store-presenter';
-import { findStoreSummary, resolveStoreCommandContext } from './store-command-context';
+import { buildStoreItemKey, describeStoreItemKey, findStoreSummary, resolveStoreCommandContext } from './store-command-context';
 
 export interface CommandStoreGetOptions {
   storeName: string;
   key: string;
+  /** The sort key value; required exactly when the store has a sort key. */
+  sortKey?: string;
   siteId?: string;
   target?: string;
 }
@@ -45,13 +47,14 @@ export class CommandStoreGet {
       this.presenter.presentStoreNotFound(options.storeName);
       return;
     }
+    const itemKey = buildStoreItemKey({ store: lookup.store, key: options.key, sortKey: options.sortKey });
+    const keyLabel = describeStoreItemKey(options.key, options.sortKey);
 
-    const partitionKey = lookup.store.partitionKey;
     const result = await walde
       .site({ id: siteId })
       .stores()
       .store({ name: options.storeName })
-      .item({ [partitionKey]: options.key })
+      .item(itemKey)
       .get()
       .resolve();
 
@@ -69,8 +72,8 @@ export class CommandStoreGet {
     if (found.isNone()) {
       this.presenter.presentDocumentNotFound({
         storeName: options.storeName,
-        partitionKey,
-        key: options.key,
+        partitionKey: lookup.store.sortKey ? `${lookup.store.partitionKey} / ${lookup.store.sortKey}` : lookup.store.partitionKey,
+        key: keyLabel,
       });
       return;
     }

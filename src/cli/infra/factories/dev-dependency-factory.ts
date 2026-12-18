@@ -21,6 +21,8 @@ import { FormatCommandGroupDependencies } from '@/cli/infra/commands/format/inde
 import { ApiCommandGroupDependencies } from '@/cli/infra/commands/api/index';
 import { TaskCommandGroupDependencies } from '@/cli/infra/commands/task/index';
 import { StoreCommandGroupDependencies } from '@/cli/infra/commands/store/index';
+import type { ChartCommandDependencies } from '@/cli/infra/commands/chart/index';
+import type { LedgerCommandDependencies } from '@/cli/infra/commands/ledger/index';
 import { UserPoolCommandGroupDependencies } from '@/cli/infra/commands/user-pool/index';
 import { UserCommandGroupDependencies } from '@/cli/infra/commands/user/index';
 import { EnvCommandGroupDependencies } from '@/cli/infra/commands/env/index';
@@ -363,6 +365,24 @@ export class DevDependencyFactory implements DependencyFactory {
       get: browseDeps,
       put: browseDeps,
       delete: browseDeps,
+    };
+  }
+
+  createChartCommandDependencies(): ChartCommandDependencies {
+    return {
+      credentialsProvider: this.createCredentialsProvider(),
+      configLoader: this.createConfigLoader(),
+      presenter: PresenterFactory.createChartPresenter(),
+      projectRepository: this.createProjectRepository(),
+    };
+  }
+
+  createLedgerCommandDependencies(): LedgerCommandDependencies {
+    return {
+      credentialsProvider: this.createCredentialsProvider(),
+      configLoader: this.createConfigLoader(),
+      presenter: PresenterFactory.createLedgerPresenter(),
+      projectRepository: this.createProjectRepository(),
     };
   }
 

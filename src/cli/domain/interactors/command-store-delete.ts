@@ -4,11 +4,13 @@ import { UserError } from '@/cli/domain/exceptions';
 import { ResolveTarget } from '@/cli/domain/interactors/resolve-target';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { IStorePresenter } from '@/cli/domain/ports/presenters/i-store-presenter';
-import { findStoreSummary, resolveStoreCommandContext } from './store-command-context';
+import { buildStoreItemKey, describeStoreItemKey, findStoreSummary, resolveStoreCommandContext } from './store-command-context';
 
 export interface CommandStoreDeleteOptions {
   storeName: string;
   key: string;
+  /** The sort key value; required exactly when the store has a sort key. */
+  sortKey?: string;
   confirm?: boolean;
   siteId?: string;
   target?: string;
@@ -46,23 +48,24 @@ export class CommandStoreDelete {
       this.presenter.presentStoreNotFound(options.storeName);
       return;
     }
+    const itemKey = buildStoreItemKey({ store: lookup.store, key: options.key, sortKey: options.sortKey });
+    const keyLabel = describeStoreItemKey(options.key, options.sortKey);
 
     const confirmed = options.confirm === true
       || (await this.presenter.requestDeleteConfirmation({
         storeName: options.storeName,
-        keyValue: options.key,
+        keyValue: keyLabel,
       }));
     if (!confirmed) {
       this.presenter.presentDeletionCancelled();
       return;
     }
 
-    const partitionKey = lookup.store.partitionKey;
     const result = await walde
       .site({ id: siteId })
       .stores()
       .store({ name: options.storeName })
-      .item({ [partitionKey]: options.key })
+      .item(itemKey)
       .delete()
       .resolve();
 
@@ -78,7 +81,7 @@ export class CommandStoreDelete {
 
     this.presenter.presentDocumentDeleted({
       storeName: options.storeName,
-      keyValue: options.key,
+      keyValue: keyLabel,
     });
   }
 }

@@ -70,6 +70,8 @@ describe('StorePresenterV1', () => {
         name: 'contact-requests',
         tableName: 's-store-contact-requests',
         partitionKey: 'id',
+        sortKey: '',
+        indexes: [],
         terminationProtection: false,
         schemaVersion: '',
         schemaVersionCount: 0,
@@ -83,6 +85,11 @@ describe('StorePresenterV1', () => {
         name: 'leads',
         tableName: 's-store-leads',
         partitionKey: 'email',
+        sortKey: 'subscribedAt',
+        indexes: [
+          { name: 'byStatus', partitionKey: 'status', sortKey: 'subscribedAt', status: 'creating' },
+          { name: 'byNumber', partitionKey: 'number', sortKey: '', status: 'active' },
+        ],
         terminationProtection: true,
         schemaVersion: '2026-12-05',
         schemaVersionCount: 1,
@@ -96,7 +103,11 @@ describe('StorePresenterV1', () => {
 
     const output = stripAnsi(String(logSpy.mock.calls[0][0]));
     expect(output).toContain('NAME');
-    expect(output).toContain('KEY');
+    expect(output).toContain('PARTITION KEY');
+    expect(output).toContain('SORT KEY');
+    expect(output).toContain('INDEXES');
+    expect(output).toContain('subscribedAt');
+    expect(output).toContain('byStatus (creating), byNumber');
     expect(output).toContain('DOCUMENTS');
     expect(output).toContain('TERMINATION PROTECTION');
     expect(output).toContain('SCHEMA');
