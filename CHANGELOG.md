@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/accelerates-it/walde/compare/v0.7.0...v0.8.0) (2026-12-18)
+
+
+### Miscellaneous Chores
+
+* **cli:** released in lockstep with the walde group (no changes of its own)
+
 ## [0.7.0](https://github.com/accelerates-it/walde/compare/v0.6.0...v0.7.0) (2026-12-17)
 
 
