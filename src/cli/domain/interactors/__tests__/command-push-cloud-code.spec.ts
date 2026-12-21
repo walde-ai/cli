@@ -81,6 +81,7 @@ function makeHarness() {
       deleted: [],
       warnings: [],
       unconfiguredRequired: [],
+      triggerSummary: [],
       authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
     }),
   }));
@@ -325,7 +326,7 @@ describe('CommandPush cloud code step', () => {
   it('succeeds with a warning, and uploads the UI, when the platform cannot report the deploy outcome', async () => {
     const project = makeProject({ 'dev/cloud/src/tasks': true });
     const harness = makeHarness();
-    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, deployState: 'unconfirmed' as const, created: [], updated: [], deleted: [], warnings: [UNCONFIRMED_DEPLOY_WARNING], unconfiguredRequired: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, deployState: 'unconfirmed' as const, created: [], updated: [], deleted: [], warnings: [UNCONFIRMED_DEPLOY_WARNING], unconfiguredRequired: [], triggerSummary: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
 
@@ -341,8 +342,8 @@ describe('CommandPush cloud code step', () => {
       const harness = makeHarness();
       harness.push.mockReturnValueOnce({ resolve: async () => ok({
         ...COMPLETED,
-        changes: { ...EMPTY_CLOUD_DEPLOY_CHANGES, tasksDeployed: 4, storesCreated: 1, authorizersUpdated: 1 },
-        created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [],
+        changes: { ...EMPTY_CLOUD_DEPLOY_CHANGES, tasksDeployed: 4, storesCreated: 1, fileStoresCreated: 1, authorizersUpdated: 1 },
+        created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], triggerSummary: [],
         authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
       }) });
 
@@ -352,7 +353,7 @@ describe('CommandPush cloud code step', () => {
         await harness.commandCloudPush.executeResolved(harness.workspaceConfig, project.root, {});
       }
 
-      expect(harness.infos).toEqual([`Cloud code deploy ${DEPLOY_ID} completed: 4 tasks deployed · 1 store created`]);
+      expect(harness.infos).toEqual([`Cloud code deploy ${DEPLOY_ID} completed: 4 tasks deployed · 1 store created · 1 file store created`]);
     }
   });
 
@@ -360,7 +361,7 @@ describe('CommandPush cloud code step', () => {
     const project = makeProject({ 'dev/cloud/src/stores': true });
     const harness = makeHarness();
     const warning = "Store 'leads': part of schema 2026-12-05 cannot be checked by the platform. Edits from the hub, the CLI and the admin SDK skip those rules; your handlers still enforce them.";
-    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], triggerSummary: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
 
@@ -378,6 +379,7 @@ describe('CommandPush cloud code step', () => {
         deleted: [],
         warnings: [],
         unconfiguredRequired: [],
+        triggerSummary: [],
         authSummary: {
           defaultPool: 'users',
           public: [{ name: 'submit-contact-form', detail: '' }],
@@ -423,7 +425,7 @@ describe('CommandPush cloud code step', () => {
     const project = makeProject({ 'dev/cloud/src/tasks': true });
     const harness = makeHarness();
     harness.push.mockReturnValueOnce({
-      resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: ['CRM_API_TOKEN'], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }),
+      resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: ['CRM_API_TOKEN'], triggerSummary: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }),
     });
 
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
@@ -461,6 +463,7 @@ describe('CommandCloudApiPush directories and type-checking', () => {
     expect(harness.steps).toEqual([
       'Installing cloud dependencies...',
       'Syncing user pool registries...',
+      'Syncing file store registries...',
       'Type-checking cloud code...',
       'Pushing cloud APIs...',
     ]);
@@ -484,7 +487,7 @@ describe('CommandCloudApiPush directories and type-checking', () => {
 
     await expect(harness.commandCloudApiPush.executeResolved(harness.workspaceConfig, project.root, {}))
       .rejects.toThrow('The cloud code does not type-check, so nothing was deployed.');
-    expect(harness.steps).toEqual(['Installing cloud dependencies...', 'Syncing user pool registries...', 'Type-checking cloud code...']);
+    expect(harness.steps).toEqual(['Installing cloud dependencies...', 'Syncing user pool registries...', 'Syncing file store registries...', 'Type-checking cloud code...']);
     expect(harness.directories).not.toHaveBeenCalled();
   });
 
@@ -515,7 +518,7 @@ describe('CommandCloudApiPush directories and type-checking', () => {
     const project = makeProject({ 'dev/cloud/src/apis': true, 'dev/cloud/src/stores': true });
     const harness = makeHarness();
     const warning = "Store 'leads': part of schema 2026-12-05 cannot be checked by the platform.";
-    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], triggerSummary: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
     await harness.commandCloudApiPush.executeResolved(harness.workspaceConfig, project.root, {});
 
@@ -533,6 +536,7 @@ describe('CommandCloudApiPush directories and type-checking', () => {
         deleted: [],
         warnings: [],
         unconfiguredRequired: [],
+        triggerSummary: [],
         authSummary: {
           defaultPool: 'users',
           public: [],
@@ -566,6 +570,7 @@ describe('CommandCloudApiPush directories and type-checking', () => {
     expect(harness.steps).toEqual([
       'Installing cloud dependencies...',
       'Syncing user pool registries...',
+      'Syncing file store registries...',
       'Type-checking cloud code...',
       'Pushing cloud code...',
     ]);
@@ -643,5 +648,71 @@ describe('PushPresenterV1 under a failed cloud code step (#1784)', () => {
 
   it('prints no pointer under any other failure', () => {
     expect(failedStepOutput(new Error('boom'))).not.toContain('walde cloud deploy status');
+  });
+});
+
+/**
+ * The trigger summary of a push (spec
+ * `issues/2026-12-15-scheduled-event-triggers`, part 2): one row per trigger,
+ * printed after the auth summaries and only when the project declares one.
+ */
+describe('the trigger summary of walde push and walde cloud push', () => {
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'walde-push-trigger-summary-'));
+    // The UI build output the push uploads after the cloud code; its absence is covered above.
+    fs.mkdirSync(path.join(tempDir, 'dev/ui/dist'), { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    vi.restoreAllMocks();
+  });
+
+  const TRIGGERS = [
+    { taskName: 'daily-lead-digest', triggerId: 'nightly', kind: 'schedule', description: 'every day at 08:00 Europe/Rome' },
+    { taskName: 'sync-crm', triggerId: 'poll', kind: 'schedule', description: 'every 15 minutes' },
+  ];
+  const deployedWith = (triggerSummary: unknown) => ok<CloudApiDeployResult>({
+    ...COMPLETED,
+    created: [],
+    updated: [],
+    deleted: [],
+    warnings: [],
+    unconfiguredRequired: [],
+    triggerSummary: triggerSummary as CloudApiDeployResult['triggerSummary'],
+    authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
+  });
+
+  it('prints the rows after the push step and its completed line, task then trigger id, and nothing when no trigger is declared', async () => {
+    const project = makeProject({ 'dev/cloud/src/apis': true });
+    const harness = makeHarness();
+    harness.push.mockReturnValueOnce({ resolve: async () => deployedWith(TRIGGERS) });
+
+    await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
+
+    expect(harness.infos).toEqual([
+      COMPLETED_LINE,
+      'Triggers (2):\n  daily-lead-digest  nightly  schedule  every day at 08:00 Europe/Rome\n  sync-crm           poll     schedule  every 15 minutes',
+    ]);
+    // The rows follow the cloud code step, which runs before the UI and the cache.
+    expect(harness.steps).toEqual(['Pushing cloud code...', 'Pushing UI...', 'Invalidating cache...']);
+
+    const bare = makeHarness();
+    bare.push.mockReturnValueOnce({ resolve: async () => deployedWith([]) });
+    await bare.commandPush.execute(bare.workspaceConfig, project.root, {});
+    expect(bare.infos).toEqual([COMPLETED_LINE]);
+  });
+
+  it('walde cloud push prints the same rows after its own push step', async () => {
+    const project = makeProject({ 'dev/cloud/src/tasks': true });
+    const harness = makeHarness();
+    harness.push.mockReturnValueOnce({ resolve: async () => deployedWith(TRIGGERS) });
+
+    await harness.commandCloudPush.executeResolved(harness.workspaceConfig, project.root, {});
+
+    expect(harness.infos).toEqual([
+      COMPLETED_LINE,
+      'Triggers (2):\n  daily-lead-digest  nightly  schedule  every day at 08:00 Europe/Rome\n  sync-crm           poll     schedule  every 15 minutes',
+    ]);
   });
 });

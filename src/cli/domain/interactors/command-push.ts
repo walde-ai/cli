@@ -9,6 +9,7 @@ import {
   renderCloudDeployChanges,
   WaldeCloudDeployError,
   type CloudApiAuthSummary,
+  type CloudDeployTriggerSummaryRow,
 } from '@walde.ai/sdk';
 import { ResolveTarget } from '@/cli/domain/interactors/resolve-target';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
@@ -19,6 +20,7 @@ import type { IPushOutcomeWriter, PushStepId } from '@/cli/domain/ports/out/push
 import { CheckCloudCode } from '@/cli/domain/interactors/check-cloud-code';
 import { checkEnvLocalGitTracked } from '@/cli/domain/interactors/local-env-file-checks';
 import { commandFailureError } from '@/cli/domain/utils/command-failure';
+import { renderTriggerSummary } from '@/cli/domain/interactors/render-trigger-summary';
 import { UserError } from '@/cli/domain/exceptions';
 import { relative, resolve } from 'path';
 
@@ -157,6 +159,13 @@ export class CommandPush {
         if (synced.isErr()) {
           throw synced.unwrapErr();
         }
+        // The file store registries `walde.files('<name>')` is typed from sync
+        // in this step: a step of its own would need a new PushStepId, which
+        // the platform's deployment failure reasons do not know yet.
+        const syncedFiles = await MakeWaldeWorkspace().fileStores({ path: rootPath }).sync().resolve();
+        if (syncedFiles.isErr()) {
+          throw syncedFiles.unwrapErr();
+        }
       });
       await this.runStep(progress, 'cloud-typecheck', 'Type-checking cloud code...', async () => {
         await this.checkCloudCode.execute({
@@ -222,6 +231,7 @@ export class CommandPush {
       let unconfiguredRequired: string[] = [];
       let authSummary: CloudApiAuthSummary | undefined;
       let completedLine: string | undefined;
+      let triggerSummary: readonly CloudDeployTriggerSummaryRow[] = [];
       await this.runStep(progress, 'cloud-push', 'Pushing cloud code...', async () => {
         const result = await walde.site({ id: siteId })
           .cloud()
@@ -240,6 +250,7 @@ export class CommandPush {
         if (deployed.deployState === 'completed') {
           completedLine = `Cloud code deploy ${deployed.deployId} completed: ${renderCloudDeployChanges(deployed.changes)}`;
         }
+        triggerSummary = deployed.triggerSummary ?? [];
       });
       if (completedLine !== undefined) {
         this.presenter.presentStepInfo(completedLine);
@@ -249,6 +260,10 @@ export class CommandPush {
         if (renderedSummary.length > 0) {
           this.presenter.presentStepInfo(renderedSummary);
         }
+      }
+      const renderedTriggers = renderTriggerSummary(triggerSummary);
+      if (renderedTriggers.length > 0) {
+        this.presenter.presentStepInfo(renderedTriggers);
       }
       for (const warning of warnings) {
         this.presenter.presentStepWarning(warning);

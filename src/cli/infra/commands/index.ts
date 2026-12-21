@@ -17,7 +17,9 @@ import { createBriefCommandGroup } from './brief/index';
 import { createKbCommandGroup } from './kb/index';
 import { createApiCommandGroup } from './api/index';
 import { createTaskCommandGroup } from './task/index';
+import { createEventCommandGroup } from './event/index';
 import { createStoreCommandGroup } from './store/index';
+import { createFilesCommandGroup } from './files/index';
 import { createChartCommandGroup } from './chart/index';
 import { createAccountCommandGroup } from './account/index';
 import { createLedgerCommandGroup } from './ledger/index';
@@ -28,6 +30,7 @@ import { createEnvCommandGroup } from './env/index';
 import { createDevCommandGroup } from './dev/index';
 import { createCloudCommandGroup } from './cloud/index';
 import { createDeployCommandGroup } from './deploy/index';
+import { createBillingCommandGroup } from './billing/index';
 import { DependencyFactory } from '@/cli/infra/factories/dependency-factory';
 import { withCommonOptions } from './common-options';
 
@@ -63,7 +66,9 @@ export function createProgram(factory: DependencyFactory): Command {
   program.addCommand(withCommonOptions(createKbCommandGroup(factory.createKbCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createApiCommandGroup(factory.createApiCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createTaskCommandGroup(factory.createTaskCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createEventCommandGroup(factory.createEventCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createStoreCommandGroup(factory.createStoreCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createFilesCommandGroup(factory.createFilesCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createChartCommandGroup(factory.createChartCommandDependencies())));
   program.addCommand(withCommonOptions(createAccountCommandGroup(factory.createChartCommandDependencies())));
   program.addCommand(withCommonOptions(createLedgerCommandGroup(factory.createLedgerCommandDependencies())));
@@ -74,6 +79,7 @@ export function createProgram(factory: DependencyFactory): Command {
   program.addCommand(withCommonOptions(createDevCommandGroup(factory.createDevCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createCloudCommandGroup(factory.createCloudCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createDeployCommandGroup(factory.createDeployCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createBillingCommandGroup(factory.createBillingCommandGroupDependencies())));
 
   return program;
 }

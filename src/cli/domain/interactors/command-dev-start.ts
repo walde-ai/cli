@@ -94,6 +94,7 @@ export class CommandDevStart {
     const uiDirectory = path.resolve(workspaceRoot, workspace.config.ui.workingDirectory);
 
     const syncedPools = await this.syncUserPoolRegistries(workspaceRoot);
+    await this.syncFilesRegistries(workspaceRoot);
 
     await this.runInitialCloudCheck(workspaceRoot, devCloudDirectory);
 
@@ -159,6 +160,14 @@ export class CommandDevStart {
       throw new UserError(result.unwrapErr().message);
     }
     return result.unwrap();
+  }
+
+  /** Keep the registries `walde.files('<name>')` is typed from in step with dev/cloud/src/files. */
+  private async syncFilesRegistries(workspaceRoot: string): Promise<void> {
+    const result = await MakeWaldeWorkspace().fileStores({ path: workspaceRoot }).sync().resolve();
+    if (result.isErr()) {
+      throw new UserError(result.unwrapErr().message);
+    }
   }
 
   private async runInitialCloudCheck(workspaceRoot: string, devCloudDirectory: string): Promise<void> {

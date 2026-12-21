@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.9.1](https://github.com/accelerates-it/walde/compare/v0.9.0...v0.9.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **release:** the release PR lifts every lagging linked package to the group version, and a guard fails any drift ([#1927](https://github.com/accelerates-it/walde/issues/1927)) ([9433b0a](https://github.com/accelerates-it/walde/commit/9433b0a3956acd97b47af8298661367a2889fe62))
+
+## [0.9.0](https://github.com/accelerates-it/walde/compare/v0.8.0...v0.9.0) (2026-12-21)
+
+
+### Features
+
+* **billing:** integrate Stripe billing (specs 01-05) ([#1893](https://github.com/accelerates-it/walde/issues/1893)) ([f614513](https://github.com/accelerates-it/walde/commit/f614513ec45da7442b004d03347e460403ac1efe))
+* **files:** native file storage: private stores, uploads and public files, developer tools ([#1855](https://github.com/accelerates-it/walde/issues/1855), [#1853](https://github.com/accelerates-it/walde/issues/1853), [#1854](https://github.com/accelerates-it/walde/issues/1854)) ([06c97fc](https://github.com/accelerates-it/walde/commit/06c97fced975331b98087634e883f77341f039fc))
+* **files:** private file stores in handlers (issue [#1855](https://github.com/accelerates-it/walde/issues/1855), file storage part 1 of 3) ([715b112](https://github.com/accelerates-it/walde/commit/715b1120ea8e4606791cf00a3142a882b5b0a2c9))
+* **files:** uploads, public file stores, and file developer tools (issues [#1853](https://github.com/accelerates-it/walde/issues/1853) and [#1854](https://github.com/accelerates-it/walde/issues/1854), file storage parts 2 and 3 of 3) ([19626b4](https://github.com/accelerates-it/walde/commit/19626b4a9aa8bb288e64487d37c368957d4cfd5f))
+* scheduled and event-driven Task execution — schedule and event triggers, their alarms, telemetry and staff operations (issues [#1737](https://github.com/accelerates-it/walde/issues/1737) to [#1740](https://github.com/accelerates-it/walde/issues/1740)) ([2696c08](https://github.com/accelerates-it/walde/commit/2696c08b60de1e13c25969ff64248a61f4cad35f))
+
+
+### Bug Fixes
+
+* **cdk:** move the file admin routes into their own SiteFilesApi stack, and sync the lockfiles with the SDK's new dependency ([c44a8ed](https://github.com/accelerates-it/walde/commit/c44a8edd63310ce587f4bcd5842d9b74b4ec7b37))
+
 ## [0.8.0](https://github.com/accelerates-it/walde/compare/v0.7.0...v0.8.0) (2026-12-18)
 
 

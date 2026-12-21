@@ -17,7 +17,9 @@ import { KbCommandGroupDependencies } from '@/cli/infra/commands/kb/index';
 import { FormatCommandGroupDependencies } from '@/cli/infra/commands/format/index';
 import { ApiCommandGroupDependencies } from '@/cli/infra/commands/api/index';
 import { TaskCommandGroupDependencies } from '@/cli/infra/commands/task/index';
+import { EventCommandGroupDependencies } from '@/cli/infra/commands/event/index';
 import { StoreCommandGroupDependencies } from '@/cli/infra/commands/store/index';
+import type { FilesCommandGroupDependencies } from '@/cli/infra/commands/files/index';
 import type { ChartCommandDependencies } from '@/cli/infra/commands/chart/index';
 import type { LedgerCommandDependencies } from '@/cli/infra/commands/ledger/index';
 import { UserPoolCommandGroupDependencies } from '@/cli/infra/commands/user-pool/index';
@@ -26,6 +28,7 @@ import { EnvCommandGroupDependencies } from '@/cli/infra/commands/env/index';
 import { DevCommandGroupDependencies } from '@/cli/infra/commands/dev/index';
 import { CloudCommandGroupDependencies } from '@/cli/infra/commands/cloud/index';
 import { DeployCommandGroupDependencies } from '@/cli/infra/commands/deploy/index';
+import { BillingCommandGroupDependencies } from '@/cli/infra/commands/billing/index';
 
 /**
  * Factory interface for creating command group dependencies
@@ -49,7 +52,9 @@ export interface DependencyFactory {
   createFormatCommandGroupDependencies(): FormatCommandGroupDependencies;
   createApiCommandGroupDependencies(): ApiCommandGroupDependencies;
   createTaskCommandGroupDependencies(): TaskCommandGroupDependencies;
+  createEventCommandGroupDependencies(): EventCommandGroupDependencies;
   createStoreCommandGroupDependencies(): StoreCommandGroupDependencies;
+  createFilesCommandGroupDependencies(): FilesCommandGroupDependencies;
   createChartCommandDependencies(): ChartCommandDependencies;
   createLedgerCommandDependencies(): LedgerCommandDependencies;
   createUserPoolCommandGroupDependencies(): UserPoolCommandGroupDependencies;
@@ -59,4 +64,5 @@ export interface DependencyFactory {
   createDevCommandGroupDependencies(): DevCommandGroupDependencies;
   createCloudCommandGroupDependencies(): CloudCommandGroupDependencies;
   createDeployCommandGroupDependencies(): DeployCommandGroupDependencies;
+  createBillingCommandGroupDependencies(): BillingCommandGroupDependencies;
 }

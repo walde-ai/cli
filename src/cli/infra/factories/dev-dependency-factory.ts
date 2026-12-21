@@ -1,3 +1,4 @@
+import type { FilesCommandGroupDependencies } from '@/cli/infra/commands/files/index';
 import type { PresetCommandGroupDependencies } from '@/cli/infra/commands/preset/index';
 import { createPresetSiteResolver } from '@/cli/domain/interactors/preset-redirect';
 import { DependencyFactory } from './dependency-factory';
@@ -20,6 +21,7 @@ import { KbCommandGroupDependencies } from '@/cli/infra/commands/kb/index';
 import { FormatCommandGroupDependencies } from '@/cli/infra/commands/format/index';
 import { ApiCommandGroupDependencies } from '@/cli/infra/commands/api/index';
 import { TaskCommandGroupDependencies } from '@/cli/infra/commands/task/index';
+import { EventCommandGroupDependencies } from '@/cli/infra/commands/event/index';
 import { StoreCommandGroupDependencies } from '@/cli/infra/commands/store/index';
 import type { ChartCommandDependencies } from '@/cli/infra/commands/chart/index';
 import type { LedgerCommandDependencies } from '@/cli/infra/commands/ledger/index';
@@ -29,6 +31,7 @@ import { EnvCommandGroupDependencies } from '@/cli/infra/commands/env/index';
 import { DevCommandGroupDependencies } from '@/cli/infra/commands/dev/index';
 import { CloudCommandGroupDependencies } from '@/cli/infra/commands/cloud/index';
 import { DeployCommandGroupDependencies } from '@/cli/infra/commands/deploy/index';
+import { BillingCommandGroupDependencies } from '@/cli/infra/commands/billing/index';
 import { MockCredentialsProvider } from '@/cli/infra/adapters/mock-credentials-provider';
 import { PresenterFactory } from '@/cli/infra/presenters/presenter-factory';
 import { ICredentialsRepoFactory } from '@/cli/domain/ports/in/i-credentials-repo-factory';
@@ -348,6 +351,22 @@ export class DevDependencyFactory implements DependencyFactory {
   createTaskCommandGroupDependencies(): TaskCommandGroupDependencies {
     return {
       create: {},
+      run: {},
+    };
+  }
+
+  createEventCommandGroupDependencies(): EventCommandGroupDependencies {
+    return {
+      emit: {},
+    };
+  }
+
+  createFilesCommandGroupDependencies(): FilesCommandGroupDependencies {
+    return {
+      credentialsProvider: this.createCredentialsProvider(),
+      configLoader: this.createConfigLoader(),
+      presenter: PresenterFactory.createFilesPresenter(),
+      projectRepository: this.createProjectRepository(),
     };
   }
 
@@ -443,6 +462,13 @@ export class DevDependencyFactory implements DependencyFactory {
   }
 
   createDeployCommandGroupDependencies(): DeployCommandGroupDependencies {
+    return {
+      credentialsProvider: this.createCredentialsProvider(),
+      configLoader: this.createConfigLoader(),
+    };
+  }
+
+  createBillingCommandGroupDependencies(): BillingCommandGroupDependencies {
     return {
       credentialsProvider: this.createCredentialsProvider(),
       configLoader: this.createConfigLoader(),

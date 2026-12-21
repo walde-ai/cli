@@ -11,8 +11,10 @@ import {
   renderAuthSummary,
   renderCloudDeployChanges,
   type CloudApiAuthSummary,
+  type CloudDeployTriggerSummaryRow,
 } from '@walde.ai/sdk';
 import { ResolveTarget } from './resolve-target';
+import { renderTriggerSummary } from './render-trigger-summary';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ICloudDependencyInstaller } from '@/cli/domain/ports/out/cloud-dependency-installer';
@@ -148,6 +150,12 @@ export class CommandCloudPush {
           throw synced.unwrapErr();
         }
       });
+      await this.runStep('Syncing file store registries...', async () => {
+        const synced = await MakeWaldeWorkspace().fileStores({ path: input.rootPath }).sync().resolve();
+        if (synced.isErr()) {
+          throw synced.unwrapErr();
+        }
+      });
       await this.runStep('Type-checking cloud code...', async () => {
         await this.checkCloudCode.execute({
           workspaceRoot: input.rootPath,
@@ -165,6 +173,7 @@ export class CommandCloudPush {
     let unconfiguredRequired: string[] = [];
     let authSummary: CloudApiAuthSummary | undefined;
     let completedLine: string | undefined;
+    let triggerSummary: readonly CloudDeployTriggerSummaryRow[] = [];
     await this.runStep(input.stepLabel, async () => {
       const result = await walde
         .site({ id: siteId })
@@ -188,6 +197,7 @@ export class CommandCloudPush {
       if (deployed.deployState === 'completed') {
         completedLine = `Cloud code deploy ${deployed.deployId} completed: ${renderCloudDeployChanges(deployed.changes)}`;
       }
+      triggerSummary = deployed.triggerSummary ?? [];
     });
     if (completedLine !== undefined) {
       this.presenter.presentStepInfo(completedLine);
@@ -198,6 +208,10 @@ export class CommandCloudPush {
       if (renderedSummary.length > 0) {
         this.presenter.presentStepInfo(renderedSummary);
       }
+    }
+    const renderedTriggers = renderTriggerSummary(triggerSummary);
+    if (renderedTriggers.length > 0) {
+      this.presenter.presentStepInfo(renderedTriggers);
     }
 
     for (const warning of warnings) {

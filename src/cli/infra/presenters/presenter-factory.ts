@@ -1,3 +1,5 @@
+import type { IFilesPresenter } from '@/cli/domain/ports/presenters/i-files-presenter';
+import { FilesPresenterV1 } from './files-presenter-v1';
 import { IAuthPresenter } from '@/cli/domain/ports/presenters/i-auth-presenter';
 import { ISitePresenter } from '@/cli/domain/ports/presenters/i-site-presenter';
 import { IContentPresenter } from '@/cli/domain/ports/presenters/i-content-presenter';
@@ -38,6 +40,8 @@ import { ICloudErrorPresenter } from '@/cli/domain/ports/presenters/i-cloud-erro
 import { EnvPresenterV1 } from './env-presenter-v1';
 import { CloudDeployPresenterV1 } from './cloud-deploy-presenter-v1';
 import { DeployPresenterV1 } from './deploy-presenter-v1';
+import { BillingPresenterV1 } from './billing-presenter-v1';
+import type { IBillingPresenter } from '@/cli/domain/ports/presenters/i-billing-presenter';
 import { UserPresenterV1 } from './user-presenter-v1';
 import { CredentialsPresenterV1 } from './credentials-presenter-v1';
 import { FrontendManifestPresenterV1 } from './frontend-manifest-presenter-v1';
@@ -173,6 +177,10 @@ export class PresenterFactory {
   /**
    * Create store presenter
    */
+  public static createFilesPresenter(): IFilesPresenter {
+    return new FilesPresenterV1(new DefaultPromptComponent());
+  }
+
   public static createStorePresenter(): IStorePresenter {
     const prompt = new DefaultPromptComponent();
     return new StorePresenterV1(prompt);
@@ -219,6 +227,13 @@ export class PresenterFactory {
    */
   public static createDeployPresenter(): IDeployPresenter {
     return new DeployPresenterV1(new DefaultPromptComponent());
+  }
+
+  /**
+   * Create the presenter of `walde billing`
+   */
+  public static createBillingPresenter(): IBillingPresenter {
+    return new BillingPresenterV1();
   }
 
   /**
