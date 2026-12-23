@@ -12,9 +12,11 @@ import {
   renderCloudDeployChanges,
   type CloudApiAuthSummary,
   type CloudDeployTriggerSummaryRow,
+  type UnconfiguredRequiredEntry,
 } from '@walde.ai/sdk';
 import { ResolveTarget } from './resolve-target';
 import { renderTriggerSummary } from './render-trigger-summary';
+import { renderNewRequired, renderUnconfiguredRequired } from './render-unconfigured-required';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ICloudDependencyInstaller } from '@/cli/domain/ports/out/cloud-dependency-installer';
@@ -170,7 +172,7 @@ export class CommandCloudPush {
     }
 
     let warnings: string[] = [];
-    let unconfiguredRequired: string[] = [];
+    let unconfiguredRequired: readonly UnconfiguredRequiredEntry[] = [];
     let authSummary: CloudApiAuthSummary | undefined;
     let completedLine: string | undefined;
     let triggerSummary: readonly CloudDeployTriggerSummaryRow[] = [];
@@ -184,7 +186,7 @@ export class CommandCloudPush {
           stores: input.storesDirectory,
           userPools: input.userPoolsDirectory,
         })
-        .push()
+        .push({ onNewRequiredEntries: (entries) => this.presenter.presentStepWarning(renderNewRequired(entries)) })
         .resolve();
 
       if (result.isErr()) {
@@ -192,7 +194,7 @@ export class CommandCloudPush {
       }
       const deployed = result.unwrap();
       warnings = deployed.warnings ?? [];
-      unconfiguredRequired = deployed.unconfiguredRequired ?? [];
+      unconfiguredRequired = deployed.unconfiguredRequiredEntries ?? [];
       authSummary = deployed.authSummary;
       if (deployed.deployState === 'completed') {
         completedLine = `Cloud code deploy ${deployed.deployId} completed: ${renderCloudDeployChanges(deployed.changes)}`;
@@ -217,10 +219,9 @@ export class CommandCloudPush {
     for (const warning of warnings) {
       this.presenter.presentStepWarning(warning);
     }
-    for (const name of unconfiguredRequired) {
-      this.presenter.presentStepWarning(
-        `Required configuration without a value: ${name}. Its task answers an error until you set it: walde env set ${name}`,
-      );
+    const renderedUnconfigured = renderUnconfiguredRequired(unconfiguredRequired);
+    if (renderedUnconfigured.length > 0) {
+      this.presenter.presentStepWarning(renderedUnconfigured);
     }
   }
 

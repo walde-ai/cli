@@ -37,8 +37,9 @@ export function declineSentenceOf(declineCode: string): string {
  * `walde billing pay` (spec issues/2026-12-19-stripe-billing, spec-04):
  * previews what is overdue, asks unless `--yes`, and pays it with the
  * saved card. A restart voids the unpaid renewal and starts a fresh period
- * today. Nothing overdue prints `Nothing is overdue.` and exits 0; a due
- * that moved since the preview previews once more and asks again.
+ * today. With nothing to pay it prints the API's sentence, which says whether
+ * nothing is overdue or the credits have covered it, and exits 0; a due that
+ * moved since the preview previews once more and asks again.
  */
 export class CommandBillingPay {
   constructor(
@@ -53,7 +54,7 @@ export class CommandBillingPay {
       if (previewed.isErr()) {
         const error = previewed.unwrapErr();
         if (error instanceof WaldeBillingError && error.reason === 'nothing-overdue') {
-          this.presenter.presentNothingOverdue();
+          this.presenter.presentNothingToPay(error.message);
           return;
         }
         throw error;

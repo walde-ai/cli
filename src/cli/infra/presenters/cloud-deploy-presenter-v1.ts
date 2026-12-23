@@ -7,10 +7,11 @@ import { CliTheme } from './cli-theme';
 
 /**
  * How long a deploy without an outcome reads "In progress": the deploy's
- * ten-minute execution timeout, the two-minute lease wait, and a margin.
- * After it the deploy reads "No outcome recorded".
+ * twenty-minute execution timeout, which covers its wait for the site's
+ * lease, and a five-minute margin. After it the deploy reads "No outcome
+ * recorded".
  */
-export const CLOUD_DEPLOY_OUTCOME_WINDOW_MS = 900_000;
+export const CLOUD_DEPLOY_OUTCOME_WINDOW_MS = 1_500_000;
 
 /** The width the state word is padded to in a list block: the longest word's. */
 const STATE_WIDTH = 'No outcome recorded'.length;

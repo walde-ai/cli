@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { MakeWaldeAdmin, WaldeDeployError, WaldeValidationError, err, ok } from '@walde.ai/sdk';
-import type { CredentialsProvider, ProjectChange, StageDeployment, WaldeAdmin, WaldeAdminConfigData, S3ClientFactory } from '@walde.ai/sdk';
+import { MakeWaldeAdmin, WaldeDeployError, WaldeValidationError, err, none, ok } from '@walde.ai/sdk';
+import type { CredentialsProvider, ProjectChange, SiteEnvironmentEntry, StageDeployment, WaldeAdmin, WaldeAdminConfigData, S3ClientFactory } from '@walde.ai/sdk';
 
 import { CommandDeployList } from '@/cli/domain/interactors/command-deploy-list';
 import { CommandDeployRestore } from '@/cli/domain/interactors/command-deploy-restore';
@@ -41,7 +41,15 @@ interface Fake {
   byId: Record<string, StageDeployment>;
   deployOutcome: () => ReturnType<typeof ok> | ReturnType<typeof err>;
   getChange: (changeId: string) => ProjectChange | Error;
+  /** The entries `site().environment().get()` answers; an Error makes the read fail. */
+  environment?: SiteEnvironmentEntry[] | Error;
 }
+
+const UNSET_ENTRIES: SiteEnvironmentEntry[] = [
+  { name: 'EODHD_API_TOKEN', kind: 'secret', required: true, usedBy: ['get-plan', 'get-rates'], configured: false, updatedAt: '' },
+  { name: 'LOG_LEVEL', kind: 'variable', required: false, usedBy: ['get-plan'], configured: false, value: none(), updatedAt: '' },
+];
+const UNSET = [{ name: 'EODHD_API_TOKEN', kind: 'secret', usedBy: ['get-plan', 'get-rates'] }];
 
 function install(fake: Fake) {
   const listChanges = vi.fn((params: { limit: number; before?: string }) => ({
@@ -74,7 +82,10 @@ function install(fake: Fake) {
     }),
     stage,
   };
-  const site = vi.fn(() => ({ deploy: () => ({ status: () => ({ resolve: async () => ok({ changes: { tasks: { deployed: 4 } } }) }) }) }));
+  const environment = vi.fn(() => ({
+    get: () => ({ resolve: async () => (fake.environment instanceof Error ? err(fake.environment.message) : ok({ siteId: 'site-prod', entries: fake.environment ?? [] })) }),
+  }));
+  const site = vi.fn(() => ({ deploy: () => ({ status: () => ({ resolve: async () => ok({ changes: { tasks: { deployed: 4 } } }) }) }), environment }));
   vi.mocked(MakeWaldeAdmin).mockReturnValue({ project: () => project, site } as unknown as WaldeAdmin);
   return { listChanges, deploy, stage };
 }
@@ -126,7 +137,15 @@ describe('walde deploy restore', () => {
     });
     expect(view.askStageName).toHaveBeenCalled();
     expect(deploy).toHaveBeenCalledWith({ changeId: id('c0d4e77') });
-    expect(view.presentDeployCompleted).toHaveBeenCalled();
+    expect(view.presentDeployCompleted).toHaveBeenCalledWith(deployment('c0d4e77'), []);
+  });
+
+  it('reports the required entries without a value after a deployment that pushed cloud code (#1942)', async () => {
+    const pushed = deployment('c0d4e77', { cloudDeployId: 'cd-1' } as Partial<StageDeployment>);
+    install({ ...BASE_FAKE, deployOutcome: () => ok(pushed), environment: UNSET_ENTRIES });
+    const view = presenter('prod');
+    await new CommandDeployRestore(deps, view).execute({ changeId: 'c0d4e77', target: 'prod' });
+    expect(view.presentDeployCompleted).toHaveBeenCalledWith(pushed, UNSET);
   });
 
   it('deploys nothing when the typed name does not match', async () => {
@@ -210,16 +229,40 @@ describe('walde deploy list and status', () => {
     const all = presenter();
     await new CommandDeployStatus(deps, all).execute({});
     expect(all.presentStatus).toHaveBeenCalledWith([
-      { heading: 'staging', deployment: null, cloudCode: null },
-      { heading: 'prod', deployment: deployment('77d1f05'), cloudCode: 'none' },
+      { heading: 'staging', deployment: null, cloudCode: null, unconfiguredRequired: [] },
+      { heading: 'prod', deployment: deployment('77d1f05'), cloudCode: 'none', unconfiguredRequired: [] },
     ]);
 
     const byCommit = presenter();
     await new CommandDeployStatus(deps, byCommit).execute({ ref: 'e12a8c4', target: 'prod' });
-    expect(byCommit.presentStatus).toHaveBeenCalledWith([{ heading: null, deployment: failedRow, cloudCode: null }]);
+    expect(byCommit.presentStatus).toHaveBeenCalledWith([{ heading: null, deployment: failedRow, cloudCode: null, unconfiguredRequired: [] }]);
 
     const byId = presenter();
     await new CommandDeployStatus(deps, byId).execute({ ref: failedRow.deploymentId, target: 'prod' });
-    expect(byId.presentStatus).toHaveBeenCalledWith([{ heading: null, deployment: failedRow, cloudCode: null }]);
+    expect(byId.presentStatus).toHaveBeenCalledWith([{ heading: null, deployment: failedRow, cloudCode: null, unconfiguredRequired: [] }]);
+  });
+
+  // #1942: a deploy with required entries unset showed only "62 tasks deployed".
+  it('lists the required entries without a value for what the stage serves now, never for an older deployment, and never fails on the read', async () => {
+    const live = deployment('77d1f05', { cloudDeployId: 'cd-1' } as Partial<StageDeployment>);
+    const older = deployment('c0d4e77', { cloudDeployId: 'cd-0' } as Partial<StageDeployment>);
+    install({ ...BASE_FAKE, live: { prod: live }, byId: { [older.deploymentId]: older, [live.deploymentId]: live }, environment: UNSET_ENTRIES });
+
+    const now = presenter();
+    await new CommandDeployStatus(deps, now).execute({ target: 'prod' });
+    expect(now.presentStatus).toHaveBeenCalledWith([{ heading: null, deployment: live, cloudCode: 'no resource changes', unconfiguredRequired: UNSET }]);
+
+    const liveById = presenter();
+    await new CommandDeployStatus(deps, liveById).execute({ ref: live.deploymentId, target: 'prod' });
+    expect(liveById.presentStatus).toHaveBeenCalledWith([{ heading: null, deployment: live, cloudCode: 'no resource changes', unconfiguredRequired: UNSET }]);
+
+    const olderById = presenter();
+    await new CommandDeployStatus(deps, olderById).execute({ ref: older.deploymentId, target: 'prod' });
+    expect(olderById.presentStatus).toHaveBeenCalledWith([{ heading: null, deployment: older, cloudCode: 'no resource changes', unconfiguredRequired: [] }]);
+
+    install({ ...BASE_FAKE, live: { prod: live }, environment: new Error('home.environment.list is not granted') });
+    const refused = presenter();
+    await new CommandDeployStatus(deps, refused).execute({ target: 'prod' });
+    expect(refused.presentStatus).toHaveBeenCalledWith([{ heading: null, deployment: live, cloudCode: 'no resource changes', unconfiguredRequired: [] }]);
   });
 });

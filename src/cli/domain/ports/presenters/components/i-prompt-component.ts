@@ -26,6 +26,11 @@ export interface AnswerOptions {
    * throws a `UserError` naming the flag, as `confirm` does.
    */
   readonly skipFlag?: string;
+  /**
+   * The answer a terminal prompt offers before the user types, such as a
+   * suggested repository name. Only `text` shows it; Enter accepts it.
+   */
+  readonly default?: string;
 }
 
 /**

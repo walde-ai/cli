@@ -7,13 +7,17 @@ import { CliTheme } from './cli-theme';
  */
 export class PushPresenterV1 implements IPushPresenter {
   private currentLabel: string = '';
+  /** Whether a step's label is on the current line, waiting for its outcome. */
+  private stepOpen = false;
 
   public startStep(label: string): void {
     this.currentLabel = label;
+    this.stepOpen = true;
     process.stdout.write(label);
   }
 
   public completeStep(elapsedMs: number): void {
+    this.stepOpen = false;
     const seconds = (elapsedMs / 1000).toFixed(3);
     process.stdout.write(`\r${CliTheme.accent('✓')} ${this.currentLabel} ${CliTheme.soft(`(${seconds}s)`)}\n`);
   }
@@ -24,11 +28,21 @@ export class PushPresenterV1 implements IPushPresenter {
     }
   }
 
+  /**
+   * A warning heard while a step runs (the push's notice before its deploy)
+   * goes below the step's label, and the label is written again under it,
+   * so the step's outcome still rewrites its own line.
+   */
   public presentStepWarning(warning: string): void {
+    if (this.stepOpen) {
+      process.stdout.write(`\n${CliTheme.soft(`  ! ${warning}`)}\n${this.currentLabel}`);
+      return;
+    }
     process.stdout.write(`${CliTheme.soft(`  ! ${warning}`)}\n`);
   }
 
   public failStep(error: Error): void {
+    this.stepOpen = false;
     process.stdout.write(`\r${CliTheme.error('✗')} ${this.currentLabel} ${CliTheme.error(error.message)}\n`);
     // A refused, failed or unconfirmed deploy names the command that reads
     // it again, with the id the error carries.

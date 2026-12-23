@@ -31,6 +31,8 @@ import { DevCommandGroupDependencies } from '@/cli/infra/commands/dev/index';
 import { CloudCommandGroupDependencies } from '@/cli/infra/commands/cloud/index';
 import { DeployCommandGroupDependencies } from '@/cli/infra/commands/deploy/index';
 import { BillingCommandGroupDependencies } from '@/cli/infra/commands/billing/index';
+import { GitHubCommandGroupDependencies } from '@/cli/infra/commands/github/index';
+import { SystemWaitClock } from '@/cli/infra/adapters/system-wait-clock';
 import { ICredentialsRepoFactory } from '@/cli/domain/ports/in/i-credentials-repo-factory';
 import { ConfigLoaderFactory } from '@/cli/infra/factories/index';
 import { PresenterFactory } from '@/cli/infra/presenters/presenter-factory';
@@ -460,6 +462,14 @@ export class ProductionDependencyFactory implements DependencyFactory {
     return {
       credentialsProvider: this.createCredentialsRepo(),
       configLoader: ConfigLoaderFactory.Create(),
+    };
+  }
+
+  createGitHubCommandGroupDependencies(): GitHubCommandGroupDependencies {
+    return {
+      credentialsProvider: this.createCredentialsRepo(),
+      configLoader: ConfigLoaderFactory.Create(),
+      clock: new SystemWaitClock(),
     };
   }
 

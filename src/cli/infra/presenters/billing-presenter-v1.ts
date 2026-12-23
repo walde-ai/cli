@@ -488,8 +488,8 @@ export class BillingPresenterV1 implements IBillingPresenter {
     this.line(`Paid ${formatAutoTopUpEur(dueEurcent)}.`);
   }
 
-  presentNothingOverdue(): void {
-    this.line('Nothing is overdue.');
+  presentNothingToPay(sentence: string): void {
+    this.line(sentence);
   }
 
   presentJson(payload: unknown): void {

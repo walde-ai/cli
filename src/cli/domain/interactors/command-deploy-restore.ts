@@ -7,6 +7,7 @@ import {
   DeployProjectContext,
   DeployProjectDependencies,
   isNothingLive,
+  readUnconfiguredRequired,
   requireDeployStage,
   resolveDeployProject,
 } from '@/cli/domain/interactors/deploy-project-context';
@@ -75,7 +76,9 @@ export class CommandDeployRestore {
     this.presenter.presentDeploying(target.unwrap().changeId, stageName);
     const deployed = await project.stage({ name: stageName }).deploy({ changeId: target.unwrap().changeId }).resolve();
     if (deployed.isOk()) {
-      this.presenter.presentDeployCompleted(deployed.unwrap());
+      const completed = deployed.unwrap();
+      const unconfigured = completed.cloudDeployId === null ? [] : await readUnconfiguredRequired(context, completed.siteId);
+      this.presenter.presentDeployCompleted(completed, unconfigured);
       return;
     }
     const error = deployed.unwrapErr();

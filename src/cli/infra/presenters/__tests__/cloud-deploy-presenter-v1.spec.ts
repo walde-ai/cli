@@ -151,7 +151,7 @@ describe('formatCloudDeployStatus', () => {
     ].join('\n'));
   });
 
-  it('prints a deploy with no outcome after fifteen minutes', () => {
+  it('prints a deploy with no outcome after twenty-five minutes', () => {
     expect(formatCloudDeployStatus(SITE, NO_OUTCOME, { now: NOW })).toBe([
       'Site: Bonanno Rappresentanze (prod)',
       '',
@@ -165,12 +165,12 @@ describe('formatCloudDeployStatus', () => {
 });
 
 describe('the state word, the time and the duration', () => {
-  it('reads a pending deploy In progress until fifteen minutes after its request', () => {
+  it('reads a pending deploy In progress until twenty-five minutes after its request', () => {
     const requestedAt = '2026-12-16T10:00:00.000Z';
     const at = (ms: number) => new Date(Date.parse(requestedAt) + ms);
-    expect(CLOUD_DEPLOY_OUTCOME_WINDOW_MS).toBe(900_000);
-    expect(cloudDeployStateLabel({ deployId: 'd', state: 'pending', requestedAt }, at(899_999))).toBe('In progress');
-    expect(cloudDeployStateLabel({ deployId: 'd', state: 'pending', requestedAt }, at(900_000))).toBe('No outcome recorded');
+    expect(CLOUD_DEPLOY_OUTCOME_WINDOW_MS).toBe(1_500_000);
+    expect(cloudDeployStateLabel({ deployId: 'd', state: 'pending', requestedAt }, at(1_499_999))).toBe('In progress');
+    expect(cloudDeployStateLabel({ deployId: 'd', state: 'pending', requestedAt }, at(1_500_000))).toBe('No outcome recorded');
     expect(cloudDeployStateLabel({ deployId: 'd', state: 'completed', requestedAt }, at(0))).toBe('Completed');
     expect(cloudDeployStateLabel({ deployId: 'd', state: 'refused', requestedAt }, at(0))).toBe('Refused');
     expect(cloudDeployStateLabel({ deployId: 'd', state: 'failed', requestedAt }, at(0))).toBe('Failed');

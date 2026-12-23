@@ -1,4 +1,5 @@
-import { CredentialsProvider, MakeWaldeAdmin, WaldeError } from '@walde.ai/sdk';
+import { CredentialsProvider, MakeWaldeAdmin, unconfiguredRequiredEntriesOf, WaldeError } from '@walde.ai/sdk';
+import type { UnconfiguredRequiredEntry } from '@walde.ai/sdk';
 
 import { UserError } from '@/cli/domain/exceptions';
 import { FormatWorkspaceLookup, ResolveFormatProject } from '@/cli/domain/interactors/format/resolve-format-project';
@@ -76,4 +77,19 @@ export const DEPLOY_LIST_DEFAULT_LIMIT = 20;
 /** Whether a read failed because the stage has no completed deployment (`404 deploy/nothing-live`). */
 export function isNothingLive(error: WaldeError): boolean {
   return error.message.startsWith('deploy/nothing-live');
+}
+
+/**
+ * The required environment entries the site holds no value for, read once
+ * from `site({ id }).environment().get()`. A read that fails (a member
+ * without `home.environment.list`, a transient error) answers the empty
+ * list: the warning must never fail a command whose deployment succeeded.
+ */
+export async function readUnconfiguredRequired(context: DeployProjectContext, siteId: string): Promise<readonly UnconfiguredRequiredEntry[]> {
+  try {
+    const environment = await context.walde.site({ id: siteId }).environment().get().resolve();
+    return environment.isOk() ? unconfiguredRequiredEntriesOf(environment.unwrap()) : [];
+  } catch {
+    return [];
+  }
 }

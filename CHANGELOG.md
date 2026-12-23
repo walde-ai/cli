@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.10.0](https://github.com/accelerates-it/walde/compare/v0.9.1...v0.10.0) (2026-12-23)
+
+
+### Features
+
+* GitHub integration (2/2): GitHub sync ([#1952](https://github.com/accelerates-it/walde/issues/1952)) ([8203bae](https://github.com/accelerates-it/walde/commit/8203bae8443ab4001bc4164577f3efda9f783f6b))
+* **hub,ux,api,sdk:** hub UX — shared components, navigation, Inbox and Needs you ([#1996](https://github.com/accelerates-it/walde/issues/1996)) ([f956719](https://github.com/accelerates-it/walde/commit/f9567193aea48ff7a4a0a6feed117e66ba00e78a))
+* **walgit,api,cdk,agent-harness,hub,cli,docs:** main is the trunk: every push to main resets every stage branch, and agents push main ([#1948](https://github.com/accelerates-it/walde/issues/1948)) ([0f4f29e](https://github.com/accelerates-it/walde/commit/0f4f29eda80408b8122a4d6912dcb36f59b20bf6))
+
+
+### Bug Fixes
+
+* **api,cdk,sdk,cli,docs:** a cloud code deploy that runs out of time records why, has twice the time, and creates its stores four at a time ([#1972](https://github.com/accelerates-it/walde/issues/1972)) ([52f2f6c](https://github.com/accelerates-it/walde/commit/52f2f6c01dc9833392a0a8ff3a5e833309bdc774))
+* **api,sdk,cli,docs:** a value saved while a cloud deploy runs reaches the task Lambdas before the deploy ends ([#1953](https://github.com/accelerates-it/walde/issues/1953)) ([#1954](https://github.com/accelerates-it/walde/issues/1954)) ([9cd5905](https://github.com/accelerates-it/walde/commit/9cd5905c51a6abf06cae510a87a89debfd9c83f0))
+* **billing,api,cli,docs:** an overdue usage invoice ends when credits cover its debt ([#2012](https://github.com/accelerates-it/walde/issues/2012)) ([#2020](https://github.com/accelerates-it/walde/issues/2020)) ([81e0914](https://github.com/accelerates-it/walde/commit/81e09146e53647a31e7d419d1bd9bbe858914686))
+* **sdk,cli,docs:** warn about required environment entries without a value after every deploy, and answer misconfigured tasks with the code misconfigured ([#1947](https://github.com/accelerates-it/walde/issues/1947)) ([b36a5c0](https://github.com/accelerates-it/walde/commit/b36a5c0573c9ff7ae2d0ac743e0c65d2df322909)), closes [#1942](https://github.com/accelerates-it/walde/issues/1942)
+
 ## [0.9.1](https://github.com/accelerates-it/walde/compare/v0.9.0...v0.9.1) (2026-12-21)
 
 

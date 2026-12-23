@@ -7,6 +7,9 @@ import type { IEnvPresenter } from '@/cli/domain/ports/presenters/i-env-presente
 
 const MASKED_SECRET = '••••••••••';
 
+/** The one action that applies values a failed propagation left behind. */
+export const PROPAGATE_HINT = 'The Cloud APIs still run with older values. Apply the saved ones with: walde env propagate';
+
 function formatKb(bytes: number): string {
   return (bytes / 1000).toFixed(1);
 }
@@ -69,8 +72,14 @@ export class EnvPresenterV1 implements IEnvPresenter {
 
     console.log('');
     console.log(`  ${declaredCount} declared · ${configuredCount} configured · ${sizeText} · ${stateText}`);
-    if (env.propagation.state === 'FAILED' && env.propagation.error !== '') {
-      console.log(chalk.red(`  ${env.propagation.error}`));
+    // "Applying changes…" needs nothing from the user, including while a
+    // cloud deploy runs: the deploy applies the saved values before it ends.
+    // "Changes not applied" stays so until a propagation is requested.
+    if (env.propagation.state === 'FAILED') {
+      if (env.propagation.error !== '') {
+        console.log(chalk.red(`  ${env.propagation.error}`));
+      }
+      console.log(chalk.yellow(`  ${PROPAGATE_HINT}`));
     }
 
     const missingRequired = env.entries.filter((e) => e.required && !e.configured);

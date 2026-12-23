@@ -6,7 +6,10 @@ import type {
   StageDeploymentFailed,
   StageDeploymentsPage,
   StageDeploymentUi,
+  UnconfiguredRequiredEntry,
 } from '@walde.ai/sdk';
+
+import { renderUnconfiguredRequired } from '@/cli/domain/interactors/render-unconfigured-required';
 
 import type {
   DeployRestorePreview,
@@ -139,7 +142,7 @@ export function formatDeployChanges(projectName: string, page: ProjectChangesPag
   const paint = options.paint ?? PLAIN;
   const lines = [`Project: ${projectName}`, ''];
   if (page.changes.length === 0) {
-    lines.push('No changes recorded yet. The next push to a stage branch records them.');
+    lines.push('No changes recorded yet. The next push to main records them.');
     return lines.join('\n');
   }
   const stageWidth = (stage: string): number => Math.max(STAGE_CELL_WIDTH, stage.length + 3);
@@ -227,7 +230,7 @@ export function formatDeployRestorePreview(preview: DeployRestorePreview): strin
       : `${preview.leaving} commit${preview.leaving === 1 ? ' leaves' : 's leave'} ${preview.stageName}.`;
     lines.push(`${leaving} Store data and environment values stay as they are.`);
   }
-  lines.push(`Branch ${preview.stageName} does not move: the next push to ${preview.stageName} deploys it again.`);
+  lines.push(`Branch ${preview.stageName} does not move: the next push to main resets it and deploys it again.`);
   return lines.join('\n');
 }
 
@@ -239,8 +242,18 @@ function field(name: string, value: string): string {
   return `${name.padEnd(FIELD_WIDTH)}${value}`;
 }
 
+/** The `walde env set` suffix that targets the deployment's site whatever the workspace. */
+function siteHint(siteId: string): string {
+  return ` --site-id ${siteId}`;
+}
+
 /** The lines of one deployment in `walde deploy status`. */
-export function formatDeployStatusLines(deployment: StageDeployment, cloudCode: string | null, options: DeployFormatOptions = {}): string[] {
+export function formatDeployStatusLines(
+  deployment: StageDeployment,
+  cloudCode: string | null,
+  options: DeployFormatOptions = {},
+  unconfiguredRequired: readonly UnconfiguredRequiredEntry[] = [],
+): string[] {
   const lines = [field('Commit', `${shortChangeId(deployment.changeId)} ${deployment.title}`.trimEnd())];
   switch (deployment.state) {
     case 'in-progress':
@@ -251,6 +264,11 @@ export function formatDeployStatusLines(deployment: StageDeployment, cloudCode: 
       lines.push(field('Deployed', [formatDeployStatusTime(deployment.finishedAt, options.timeZone), duration, deployment.trigger].filter((part) => part !== undefined).join(' · ')));
       lines.push(field('UI', uiLabel(deployment.ui)));
       lines.push(field('Cloud code', cloudCode ?? 'none'));
+      const warning = renderUnconfiguredRequired(unconfiguredRequired, siteHint(deployment.siteId));
+      if (warning.length > 0) {
+        const [first, ...rest] = warning.split('\n');
+        lines.push(field('Config', first), ...rest.map((line) => `${' '.repeat(FIELD_WIDTH)}${line}`));
+      }
       break;
     }
     case 'failed': {
@@ -280,7 +298,7 @@ export function formatDeployStatus(blocks: readonly DeployStatusBlock[], options
     if (block.deployment === null) {
       lines.push('Nothing recorded yet');
     } else {
-      lines.push(...formatDeployStatusLines(block.deployment, block.cloudCode, options));
+      lines.push(...formatDeployStatusLines(block.deployment, block.cloudCode, options, block.unconfiguredRequired));
     }
   });
   return lines.join('\n');
@@ -316,9 +334,13 @@ export class DeployPresenterV1 implements IDeployPresenter {
     this.write(`Deploying ${shortChangeId(changeId)} to ${stageName}… `);
   }
 
-  presentDeployCompleted(deployment: StageDeploymentCompleted): void {
+  presentDeployCompleted(deployment: StageDeploymentCompleted, unconfiguredRequired: readonly UnconfiguredRequiredEntry[] = []): void {
     const duration = formatDeployDuration(deployment.requestedAt, deployment.finishedAt);
     this.line(`${CliTheme.accent('completed')}${duration !== undefined ? ` in ${duration}` : ''}`);
+    const warning = renderUnconfiguredRequired(unconfiguredRequired, siteHint(deployment.siteId));
+    if (warning.length > 0) {
+      this.line(warning.split('\n').map((line) => `  ${line}`).join('\n'));
+    }
   }
 
   presentDeployFailed(stageName: string, deploymentId: string, deployment: StageDeploymentFailed | null, message: string): void {

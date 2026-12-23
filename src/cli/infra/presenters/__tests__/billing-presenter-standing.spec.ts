@@ -81,12 +81,12 @@ describe('formatStandingLine', () => {
 });
 
 describe('BillingPresenterV1 spec-04 lines', () => {
-  it('prints Paid, Nothing is overdue, and the bank line without Error:', () => {
+  it('prints Paid, the sentence for nothing to pay, and the bank line without Error:', () => {
     const write = vi.fn();
     const writeError = vi.fn();
     const presenter = new BillingPresenterV1({ write, writeError });
     presenter.presentSettled(20787);
-    presenter.presentNothingOverdue();
+    presenter.presentNothingToPay('Nothing is overdue.');
     presenter.presentError(new SettlementRefusal('Your bank needs you to confirm this payment: https://hub.walde.ai/settings/billing'), 'https://hub.walde.ai/settings/billing');
     expect(write.mock.calls.map((call) => call[0])).toEqual(['Paid 207.87 EUR.\n', 'Nothing is overdue.\n']);
     expect(writeError).toHaveBeenCalledWith('Your bank needs you to confirm this payment: https://hub.walde.ai/settings/billing');

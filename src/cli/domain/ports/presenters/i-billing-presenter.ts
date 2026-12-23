@@ -41,8 +41,8 @@ export interface IBillingPresenter {
   confirmSettlement(dueEurcent: number): Promise<boolean>;
   /** `Paid <due>.` */
   presentSettled(dueEurcent: number): void;
-  /** `Nothing is overdue.` */
-  presentNothingOverdue(): void;
+  /** The API's sentence for a tenant with nothing to pay. */
+  presentNothingToPay(sentence: string): void;
   /** `--json`: the SDK's answer on one line. */
   presentJson(payload: unknown): void;
   /** The plan table; `current` is marked `*`. */

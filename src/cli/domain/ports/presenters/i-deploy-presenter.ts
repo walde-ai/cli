@@ -4,6 +4,7 @@ import type {
   StageDeploymentCompleted,
   StageDeploymentFailed,
   StageDeploymentsPage,
+  UnconfiguredRequiredEntry,
 } from '@walde.ai/sdk';
 
 /** What `walde deploy restore` prints before it asks for the stage name. */
@@ -28,6 +29,12 @@ export interface DeployStatusBlock {
   readonly deployment: StageDeployment | null;
   /** The cloud code line of a completed deployment: what its cloud code deploy changed, `none` or `unknown`. */
   readonly cloudCode: string | null;
+  /**
+   * The required environment entries the site holds no value for, read when
+   * the block's deployment is what the stage serves now and pushed cloud
+   * code; absent or empty when there are none or they were not read.
+   */
+  readonly unconfiguredRequired?: readonly UnconfiguredRequiredEntry[];
 }
 
 /** Output and prompts of `walde deploy list`, `restore` and `status`. */
@@ -43,7 +50,8 @@ export interface IDeployPresenter {
   askStageName(): Promise<string>;
   /** `Deploying c0d4e77 to prod… `, left open for the outcome. */
   presentDeploying(changeId: string, stageName: string): void;
-  presentDeployCompleted(deployment: StageDeploymentCompleted): void;
+  /** `completed in <duration>`, then the warning of the required entries without a value, if any. */
+  presentDeployCompleted(deployment: StageDeploymentCompleted, unconfiguredRequired?: readonly UnconfiguredRequiredEntry[]): void;
   /** A failed deployment, read again for its times; `null` when the read failed, then `message` is the error's. */
   presentDeployFailed(stageName: string, deploymentId: string, deployment: StageDeploymentFailed | null, message: string): void;
   presentDeployRefused(message: string): void;

@@ -1,5 +1,5 @@
 import { renderCloudDeployChanges } from '@walde.ai/sdk';
-import type { StageDeployment, WaldeError, Result } from '@walde.ai/sdk';
+import type { StageDeployment, UnconfiguredRequiredEntry, WaldeError, Result } from '@walde.ai/sdk';
 
 import { UserError } from '@/cli/domain/exceptions';
 import {
@@ -7,6 +7,7 @@ import {
   DeployProjectContext,
   DeployProjectDependencies,
   isNothingLive,
+  readUnconfiguredRequired,
   requireDeployStage,
   resolveDeployProject,
 } from '@/cli/domain/interactors/deploy-project-context';
@@ -47,6 +48,7 @@ export class CommandDeployStatus {
         heading: options.target === undefined ? stageName : null,
         deployment,
         cloudCode: deployment?.state === 'completed' ? await this.cloudCodeLine(context, deployment) : null,
+        unconfiguredRequired: await this.unconfiguredRequired(context, stageName, options.ref, deployment),
       });
     }
     this.presenter.presentStatus(blocks);
@@ -85,6 +87,30 @@ export class CommandDeployStatus {
       return null;
     }
     throw new UserError(read.unwrapErr().message);
+  }
+
+  /**
+   * The required environment entries the stage's site holds no value for,
+   * when the deployment pushed cloud code and is what the stage serves now:
+   * the site's environment describes the cloud code the stage runs, so an
+   * older deployment's block would warn about declarations it never made.
+   */
+  private async unconfiguredRequired(
+    context: DeployProjectContext,
+    stageName: string,
+    ref: string | undefined,
+    deployment: StageDeployment | null,
+  ): Promise<readonly UnconfiguredRequiredEntry[]> {
+    if (deployment?.state !== 'completed' || deployment.cloudDeployId === null) {
+      return [];
+    }
+    if (ref !== undefined) {
+      const live = await context.walde.project({ id: context.projectId }).stage({ name: stageName }).deployment().status().resolve();
+      if (live.isErr() || live.unwrap().deploymentId !== deployment.deploymentId) {
+        return [];
+      }
+    }
+    return await readUnconfiguredRequired(context, deployment.siteId);
   }
 
   /** What the deployment's cloud code deploy changed, as `walde cloud deploy status` reads it. */

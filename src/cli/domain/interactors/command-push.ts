@@ -10,6 +10,7 @@ import {
   WaldeCloudDeployError,
   type CloudApiAuthSummary,
   type CloudDeployTriggerSummaryRow,
+  type UnconfiguredRequiredEntry,
 } from '@walde.ai/sdk';
 import { ResolveTarget } from '@/cli/domain/interactors/resolve-target';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
@@ -21,6 +22,7 @@ import { CheckCloudCode } from '@/cli/domain/interactors/check-cloud-code';
 import { checkEnvLocalGitTracked } from '@/cli/domain/interactors/local-env-file-checks';
 import { commandFailureError } from '@/cli/domain/utils/command-failure';
 import { renderTriggerSummary } from '@/cli/domain/interactors/render-trigger-summary';
+import { renderNewRequired, renderUnconfiguredRequired } from '@/cli/domain/interactors/render-unconfigured-required';
 import { UserError } from '@/cli/domain/exceptions';
 import { relative, resolve } from 'path';
 
@@ -228,7 +230,7 @@ export class CommandPush {
       // this execute (they must exist before the UI build); the push only
       // reads the declarations, bundles the tasks, uploads them and waits.
       let warnings: string[] = [];
-      let unconfiguredRequired: string[] = [];
+      let unconfiguredRequired: readonly UnconfiguredRequiredEntry[] = [];
       let authSummary: CloudApiAuthSummary | undefined;
       let completedLine: string | undefined;
       let triggerSummary: readonly CloudDeployTriggerSummaryRow[] = [];
@@ -237,7 +239,7 @@ export class CommandPush {
           .cloud()
           .tasks()
           .directories({ tasks: [cloudTasksPath, cloudApisPath], stores: cloudStoresPath, userPools: cloudUserPoolsPath })
-          .push()
+          .push({ onNewRequiredEntries: (entries) => this.presenter.presentStepWarning(renderNewRequired(entries)) })
           .resolve();
         if (result.isErr()) {
           throw result.unwrapErr();
@@ -245,7 +247,7 @@ export class CommandPush {
         const deployed = result.unwrap();
         progress.cloudDeployId = deployed.deployId;
         warnings = deployed.warnings ?? [];
-        unconfiguredRequired = deployed.unconfiguredRequired ?? [];
+        unconfiguredRequired = deployed.unconfiguredRequiredEntries ?? [];
         authSummary = deployed.authSummary;
         if (deployed.deployState === 'completed') {
           completedLine = `Cloud code deploy ${deployed.deployId} completed: ${renderCloudDeployChanges(deployed.changes)}`;
@@ -268,10 +270,9 @@ export class CommandPush {
       for (const warning of warnings) {
         this.presenter.presentStepWarning(warning);
       }
-      for (const name of unconfiguredRequired) {
-        this.presenter.presentStepWarning(
-          `Required configuration without a value: ${name}. Its task answers an error until you set it: walde env set ${name}`,
-        );
+      const renderedUnconfigured = renderUnconfiguredRequired(unconfiguredRequired);
+      if (renderedUnconfigured.length > 0) {
+        this.presenter.presentStepWarning(renderedUnconfigured);
       }
     }
 

@@ -166,7 +166,7 @@ function presenter(answers: { terms?: boolean; pay?: boolean[]; downgrade?: bool
     presentPlanActive: vi.fn(), presentDowngradeScheduled: vi.fn(), presentCancelScheduled: vi.fn(), presentKept: vi.fn(),
     presentCreditsAdded: vi.fn(), presentInvoices: vi.fn(), presentInvoiceUrl: vi.fn(), presentError: vi.fn(),
     presentAutoTopUp: vi.fn(), presentAutoTopUpOn: vi.fn(), presentAutoTopUpOff: vi.fn(),
-    presentSettlementPreview: vi.fn(), confirmSettlement: vi.fn(async () => pay.shift() ?? true), presentSettled: vi.fn(), presentNothingOverdue: vi.fn(),
+    presentSettlementPreview: vi.fn(), confirmSettlement: vi.fn(async () => pay.shift() ?? true), presentSettled: vi.fn(), presentNothingToPay: vi.fn(),
   } satisfies IBillingPresenter;
 }
 
@@ -522,11 +522,11 @@ describe('walde billing pay (spec-04)', () => {
     expect(yes.calls.settle).toEqual([{ dueEurcent: 20787 }]);
   });
 
-  it('nothing overdue prints its line and exits 0', async () => {
-    const { context } = install({ status: status(), quotes: [], charges: [], previews: [new WaldeBillingError('nothing-overdue', 'Nothing is overdue.')] });
+  it.each(['Nothing is overdue.', 'Nothing is left to pay. The overdue notice goes away by itself.'])('with nothing to pay it prints the sentence of the API and exits 0: %s', async (sentence) => {
+    const { context } = install({ status: status(), quotes: [], charges: [], previews: [new WaldeBillingError('nothing-overdue', sentence)] });
     const view = presenter();
     await new CommandBillingPay(context, view).execute({});
-    expect(view.presentNothingOverdue).toHaveBeenCalled();
+    expect(view.presentNothingToPay).toHaveBeenCalledWith(sentence);
   });
 
   it('a moved due previews once more and asks again', async () => {

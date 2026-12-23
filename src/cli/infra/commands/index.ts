@@ -31,6 +31,7 @@ import { createDevCommandGroup } from './dev/index';
 import { createCloudCommandGroup } from './cloud/index';
 import { createDeployCommandGroup } from './deploy/index';
 import { createBillingCommandGroup } from './billing/index';
+import { createGitHubCommandGroup } from './github/index';
 import { DependencyFactory } from '@/cli/infra/factories/dependency-factory';
 import { withCommonOptions } from './common-options';
 
@@ -80,6 +81,7 @@ export function createProgram(factory: DependencyFactory): Command {
   program.addCommand(withCommonOptions(createCloudCommandGroup(factory.createCloudCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createDeployCommandGroup(factory.createDeployCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createBillingCommandGroup(factory.createBillingCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createGitHubCommandGroup(factory.createGitHubCommandGroupDependencies())));
 
   return program;
 }

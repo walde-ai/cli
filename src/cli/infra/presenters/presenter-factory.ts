@@ -50,6 +50,8 @@ import { DefaultSpinnerComponent } from './components/default-spinner-component'
 import { DefaultPromptComponent } from './components/default-prompt-component';
 import { DefaultProgressComponent } from './components/default-progress-component';
 import { DefaultPresenterConfig } from './default-presenter-config';
+import { GitHubPresenterV1 } from './github-presenter-v1';
+import type { IGitHubPresenter } from '@/cli/domain/ports/presenters/i-github-presenter';
 
 /**
  * Factory for creating presenters
@@ -234,6 +236,18 @@ export class PresenterFactory {
    */
   public static createBillingPresenter(): IBillingPresenter {
     return new BillingPresenterV1();
+  }
+
+  /**
+   * Create the presenter of `walde github`
+   */
+  public static createGitHubPresenter(): IGitHubPresenter {
+    return new GitHubPresenterV1(
+      new DefaultPromptComponent(),
+      () => process.stdin.isTTY === true,
+      (text) => { process.stdout.write(text); },
+      (text) => { process.stderr.write(text); },
+    );
   }
 
   /**

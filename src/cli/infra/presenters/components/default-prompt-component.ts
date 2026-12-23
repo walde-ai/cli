@@ -33,7 +33,8 @@ export class DefaultPromptComponent implements IPromptComponent {
     const { value } = await inquirer.prompt<{ value: string }>({
       type: 'input',
       name: 'value',
-      message
+      message,
+      ...(options?.default !== undefined ? { default: options.default } : {}),
     });
     return value;
   }

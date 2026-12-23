@@ -84,7 +84,7 @@ describe('walde deploy list', () => {
 
   it('replaces the table when no change is recorded', () => {
     expect(formatDeployChanges('P', { stages: ['prod'], changes: [], total: 0, nextBefore: null }, UTC)).toBe(
-      'Project: P\n\nNo changes recorded yet. The next push to a stage branch records them.',
+      'Project: P\n\nNo changes recorded yet. The next push to main records them.',
     );
   });
 
@@ -130,7 +130,7 @@ describe('walde deploy restore', () => {
       'prod serves   77d1f05 Update brand colours',
       'It will serve c0d4e77 Blog index paginates by 12',
       '1 commit leaves prod. Store data and environment values stay as they are.',
-      'Branch prod does not move: the next push to prod deploys it again.',
+      'Branch prod does not move: the next push to main resets it and deploys it again.',
     ].join('\n'));
   });
 
@@ -141,7 +141,7 @@ describe('walde deploy restore', () => {
     expect(formatDeployRestorePreview({ ...base, leaving: null })).toBe([
       'staging serves nothing recorded yet',
       'It will serve  c0d4e77 Blog index paginates by 12',
-      'Branch staging does not move: the next push to staging deploys it again.',
+      'Branch staging does not move: the next push to main resets it and deploys it again.',
     ].join('\n'));
   });
 
@@ -177,6 +177,23 @@ describe('walde deploy restore', () => {
     expect(process.exitCode).toBe(1);
     process.exitCode = 0;
   });
+
+  it('follows completed with the required entries without a value, indented, and keeps exit code 0 (#1942)', () => {
+    const out: string[] = [];
+    const presenter = new DeployPresenterV1({ text: vi.fn() } as unknown as IPromptComponent, (text) => { out.push(text); });
+    presenter.presentDeploying(target.changeId, 'prod');
+    presenter.presentDeployCompleted(deployment('c0d4e77', 't', {
+      state: 'completed', requestedAt: '2026-12-17T11:20:02Z', finishedAt: '2026-12-17T11:21:06Z', ui: 'published', cloudDeployId: 'x',
+    }) as never, [{ name: 'EODHD_API_TOKEN', kind: 'secret', usedBy: ['get-plan'] }]);
+    expect(out.join('').replace(/\u001b\[[0-9;]*m/g, '')).toBe([
+      'Deploying c0d4e77 to prod… completed in 1 min 4 s',
+      '  1 required entry has no value; the tasks that need it answer "Task misconfigured" until it is set:',
+      '    EODHD_API_TOKEN  secret  get-plan',
+      '  Set each with: walde env set <name> --site-id site-1',
+      '',
+    ].join('\n'));
+    expect(process.exitCode ?? 0).toBe(0);
+  });
 });
 
 describe('walde deploy status', () => {
@@ -203,6 +220,29 @@ describe('walde deploy status', () => {
     expect(formatDeployStatus([{ heading: null, deployment: running, cloudCode: null }], UTC)).toBe([
       'Commit       a61f9d0 Testimonials section on the home page',
       'In progress  since 17 Dec 2026, 11:30 · push',
+    ].join('\n'));
+  });
+
+  // #1942: the stage served tasks that could not run, and the status said nothing.
+  it('adds a Config warning under Cloud code that lists the required entries without a value and the tasks that need them', () => {
+    const completed = deployment('c0d4e77', 'Blog index paginates by 12', {
+      state: 'completed', trigger: 'push', requestedAt: '2026-12-17T11:20:02Z', finishedAt: '2026-12-17T11:21:06Z', ui: 'published', cloudDeployId: 'x',
+    });
+    expect(formatDeployStatus([{
+      heading: null, deployment: completed, cloudCode: '62 tasks deployed',
+      unconfiguredRequired: [
+        { name: 'ECB_DATA_API_URL', kind: 'variable', usedBy: ['get-rates'] },
+        { name: 'EODHD_API_TOKEN', kind: 'secret', usedBy: ['get-plan', 'get-rates'] },
+      ],
+    }], UTC)).toBe([
+      'Commit       c0d4e77 Blog index paginates by 12',
+      'Deployed     17 Dec 2026, 11:21 · 1 min 4 s · push',
+      'UI           published',
+      'Cloud code   62 tasks deployed',
+      'Config       2 required entries have no value; the tasks that need them answer "Task misconfigured" until they are set:',
+      `               ECB_DATA_API_URL  variable  get-rates`,
+      `               EODHD_API_TOKEN   secret    get-plan, get-rates`,
+      `             Set each with: walde env set <name> --site-id ${completed.siteId}`,
     ].join('\n'));
   });
 

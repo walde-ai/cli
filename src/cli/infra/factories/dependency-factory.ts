@@ -29,6 +29,7 @@ import { DevCommandGroupDependencies } from '@/cli/infra/commands/dev/index';
 import { CloudCommandGroupDependencies } from '@/cli/infra/commands/cloud/index';
 import { DeployCommandGroupDependencies } from '@/cli/infra/commands/deploy/index';
 import { BillingCommandGroupDependencies } from '@/cli/infra/commands/billing/index';
+import { GitHubCommandGroupDependencies } from '@/cli/infra/commands/github/index';
 
 /**
  * Factory interface for creating command group dependencies
@@ -65,4 +66,5 @@ export interface DependencyFactory {
   createCloudCommandGroupDependencies(): CloudCommandGroupDependencies;
   createDeployCommandGroupDependencies(): DeployCommandGroupDependencies;
   createBillingCommandGroupDependencies(): BillingCommandGroupDependencies;
+  createGitHubCommandGroupDependencies(): GitHubCommandGroupDependencies;
 }
