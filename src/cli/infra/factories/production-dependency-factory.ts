@@ -1,3 +1,4 @@
+import type { FeedCommandGroupDependencies } from '@/cli/infra/commands/feed/index';
 import type { FilesCommandGroupDependencies } from '@/cli/infra/commands/files/index';
 import type { PresetCommandGroupDependencies } from '@/cli/infra/commands/preset/index';
 import { createPresetSiteResolver } from '@/cli/domain/interactors/preset-redirect';
@@ -19,6 +20,8 @@ import { BriefCommandGroupDependencies } from '@/cli/infra/commands/brief/index'
 import { KbCommandGroupDependencies } from '@/cli/infra/commands/kb/index';
 import { FormatCommandGroupDependencies } from '@/cli/infra/commands/format/index';
 import { ApiCommandGroupDependencies } from '@/cli/infra/commands/api/index';
+import { SkillCommandGroupDependencies } from '@/cli/infra/commands/skill/index';
+import { ToolCommandGroupDependencies } from '@/cli/infra/commands/tool/index';
 import { TaskCommandGroupDependencies } from '@/cli/infra/commands/task/index';
 import { EventCommandGroupDependencies } from '@/cli/infra/commands/event/index';
 import { StoreCommandGroupDependencies } from '@/cli/infra/commands/store/index';
@@ -345,9 +348,31 @@ export class ProductionDependencyFactory implements DependencyFactory {
     };
   }
 
+  createSkillCommandGroupDependencies(): SkillCommandGroupDependencies {
+    return {
+      create: {},
+    };
+  }
+
+  createToolCommandGroupDependencies(): ToolCommandGroupDependencies {
+    return {
+      create: {},
+      run: {},
+    };
+  }
+
   createEventCommandGroupDependencies(): EventCommandGroupDependencies {
     return {
       emit: {},
+    };
+  }
+
+  createFeedCommandGroupDependencies(): FeedCommandGroupDependencies {
+    return {
+      credentialsProvider: this.createCredentialsRepo(),
+      configLoader: ConfigLoaderFactory.Create(),
+      presenter: PresenterFactory.createFeedPresenter(),
+      projectRepository: this.createProjectRepository(),
     };
   }
 

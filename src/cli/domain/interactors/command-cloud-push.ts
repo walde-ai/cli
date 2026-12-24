@@ -11,11 +11,18 @@ import {
   renderAuthSummary,
   renderCloudDeployChanges,
   type CloudApiAuthSummary,
+  type CloudApiCustomPath,
   type CloudDeployTriggerSummaryRow,
+  type CloudSharedLambda,
   type UnconfiguredRequiredEntry,
 } from '@walde.ai/sdk';
 import { ResolveTarget } from './resolve-target';
+import { renderCustomPaths } from './render-custom-paths';
+import { renderContainerWarning } from './render-container-warning';
+import { renderSharedLambdas } from './render-shared-lambdas';
+import { renderTaskVersions } from './render-task-versions';
 import { renderTriggerSummary } from './render-trigger-summary';
+import { renderUndeclaredReads } from './render-undeclared-reads';
 import { renderNewRequired, renderUnconfiguredRequired } from './render-unconfigured-required';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
@@ -158,6 +165,12 @@ export class CommandCloudPush {
           throw synced.unwrapErr();
         }
       });
+      await this.runStep('Syncing feed registries...', async () => {
+        const synced = await MakeWaldeWorkspace().feeds({ path: input.rootPath }).sync().resolve();
+        if (synced.isErr()) {
+          throw synced.unwrapErr();
+        }
+      });
       await this.runStep('Type-checking cloud code...', async () => {
         await this.checkCloudCode.execute({
           workspaceRoot: input.rootPath,
@@ -175,7 +188,11 @@ export class CommandCloudPush {
     let unconfiguredRequired: readonly UnconfiguredRequiredEntry[] = [];
     let authSummary: CloudApiAuthSummary | undefined;
     let completedLine: string | undefined;
+    let versionLines: readonly string[] = [];
+    let containerWarnings: readonly string[] = [];
     let triggerSummary: readonly CloudDeployTriggerSummaryRow[] = [];
+    let sharedLambdas: readonly CloudSharedLambda[] = [];
+    let customPaths: readonly CloudApiCustomPath[] = [];
     await this.runStep(input.stepLabel, async () => {
       const result = await walde
         .site({ id: siteId })
@@ -186,7 +203,10 @@ export class CommandCloudPush {
           stores: input.storesDirectory,
           userPools: input.userPoolsDirectory,
         })
-        .push({ onNewRequiredEntries: (entries) => this.presenter.presentStepWarning(renderNewRequired(entries)) })
+        .push({
+          onNewRequiredEntries: (entries) => this.presenter.presentStepWarning(renderNewRequired(entries)),
+          onUndeclaredReads: (reads) => this.presenter.presentStepWarning(renderUndeclaredReads(reads)),
+        })
         .resolve();
 
       if (result.isErr()) {
@@ -198,11 +218,21 @@ export class CommandCloudPush {
       authSummary = deployed.authSummary;
       if (deployed.deployState === 'completed') {
         completedLine = `Cloud code deploy ${deployed.deployId} completed: ${renderCloudDeployChanges(deployed.changes)}`;
+        versionLines = renderTaskVersions(deployed);
       }
+      containerWarnings = deployed.containerWarnings ?? [];
       triggerSummary = deployed.triggerSummary ?? [];
+      sharedLambdas = deployed.sharedLambdas ?? [];
+      customPaths = deployed.customPaths ?? [];
     });
     if (completedLine !== undefined) {
       this.presenter.presentStepInfo(completedLine);
+    }
+    for (const line of versionLines) {
+      this.presenter.presentStepInfo(line);
+    }
+    for (const warning of containerWarnings) {
+      this.presenter.presentStepWarning(renderContainerWarning(warning));
     }
 
     if (authSummary !== undefined) {
@@ -214,6 +244,14 @@ export class CommandCloudPush {
     const renderedTriggers = renderTriggerSummary(triggerSummary);
     if (renderedTriggers.length > 0) {
       this.presenter.presentStepInfo(renderedTriggers);
+    }
+    const renderedCustomPaths = renderCustomPaths(customPaths);
+    if (renderedCustomPaths.length > 0) {
+      this.presenter.presentStepInfo(renderedCustomPaths);
+    }
+    const renderedSharedLambdas = renderSharedLambdas(sharedLambdas);
+    if (renderedSharedLambdas.length > 0) {
+      this.presenter.presentStepInfo(renderedSharedLambdas);
     }
 
     for (const warning of warnings) {

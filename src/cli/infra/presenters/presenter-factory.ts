@@ -1,5 +1,7 @@
 import type { IFilesPresenter } from '@/cli/domain/ports/presenters/i-files-presenter';
 import { FilesPresenterV1 } from './files-presenter-v1';
+import type { IFeedPresenter } from '@/cli/domain/ports/presenters/i-feed-presenter';
+import { FeedPresenterV1 } from './feed-presenter-v1';
 import { IAuthPresenter } from '@/cli/domain/ports/presenters/i-auth-presenter';
 import { ISitePresenter } from '@/cli/domain/ports/presenters/i-site-presenter';
 import { IContentPresenter } from '@/cli/domain/ports/presenters/i-content-presenter';
@@ -186,6 +188,13 @@ export class PresenterFactory {
   public static createStorePresenter(): IStorePresenter {
     const prompt = new DefaultPromptComponent();
     return new StorePresenterV1(prompt);
+  }
+
+  /**
+   * Create the presenter of `walde feed`
+   */
+  public static createFeedPresenter(): IFeedPresenter {
+    return new FeedPresenterV1();
   }
 
   /**

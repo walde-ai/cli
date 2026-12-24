@@ -213,6 +213,28 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
     expect(warnings).toEqual([VITE_PROXY_WARNING]);
   });
 
+  it('warns when a project declares a feed and no user pool, because the page reads the manifest of the feeds', async () => {
+    const { command } = harness({
+      'walde.json': '{}',
+      '.gitignore': '.walde/\ndev/cloud/.env.local\n',
+      'dev/cloud/package.json': JSON.stringify({ name: 'cloud', private: true }),
+      'dev/cloud/src/feeds/announcements.ts': [
+        "import { WaldeAuth, WaldeFeed, WaldeInput } from '@walde.ai/sdk';",
+        'export class Announcements extends WaldeFeed {',
+        '  readonly params = WaldeInput.none();',
+        '  readonly message = { safeParse: (data: unknown) => ({ success: true as const, data: data as { text: string } }) };',
+        '  readonly auth = WaldeAuth.public();',
+        '}',
+        '',
+      ].join('\n'),
+      'dev/ui/vite.config.ts': "export default { server: { proxy: { '^/_walde/api': { target: 'http://localhost:3001' } } } };\n",
+    });
+
+    await command.execute({});
+
+    expect(warnings).toEqual([VITE_PROXY_WARNING]);
+  });
+
   it('prints no Vite proxy warning when dev/ui/vite.config.ts proxies ^/_walde', async () => {
     const { command } = harness({
       'walde.json': '{}',
@@ -256,8 +278,8 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
     );
 
     const runPromise = command.execute({});
-    // Wait a tick for execute() to finish async setup and start waiting.
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // execute() starts the watcher and waits in the turn that spawns both servers.
+    await vi.waitFor(() => expect(spawner.processes).toHaveLength(2));
 
     watcher.stdout!.write(
       [
@@ -296,7 +318,7 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
     );
 
     const runPromise = command.execute({});
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(spawner.processes).toHaveLength(2));
 
     spawner.processes[0].emit('exit', 0, null);
     spawner.processes[1].emit('exit', 0, null);

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/accelerates-it/walde/compare/v0.10.0...v0.11.0) (2026-12-24)
+
+
+### Features
+
+* **sdk,api,cdk,cli,billing,hub,cases,docs:** the runtime, cost and case groundwork of agentic workflows ([#2021](https://github.com/accelerates-it/walde/issues/2021) to [#2023](https://github.com/accelerates-it/walde/issues/2023), [#2031](https://github.com/accelerates-it/walde/issues/2031), [#2032](https://github.com/accelerates-it/walde/issues/2032), [#2042](https://github.com/accelerates-it/walde/issues/2042) to [#2047](https://github.com/accelerates-it/walde/issues/2047), [#2067](https://github.com/accelerates-it/walde/issues/2067), [#2068](https://github.com/accelerates-it/walde/issues/2068), [#2070](https://github.com/accelerates-it/walde/issues/2070), [#2078](https://github.com/accelerates-it/walde/issues/2078)) ([#2101](https://github.com/accelerates-it/walde/issues/2101)) ([6fb0d2f](https://github.com/accelerates-it/walde/commit/6fb0d2f9c52571d69f8db5ca9528e8147b145a07))
+* **sdk,api,cdk,cli,vue,billing,docs:** a page receives a site's messages live through feeds ([#1963](https://github.com/accelerates-it/walde/issues/1963), [#1964](https://github.com/accelerates-it/walde/issues/1964), [#1965](https://github.com/accelerates-it/walde/issues/1965)) ([#2086](https://github.com/accelerates-it/walde/issues/2086)) ([6a3890e](https://github.com/accelerates-it/walde/commit/6a3890ea72f7c4f3bb103c630df897c291823c92))
+
 ## [0.10.0](https://github.com/accelerates-it/walde/compare/v0.9.1...v0.10.0) (2026-12-23)
 
 

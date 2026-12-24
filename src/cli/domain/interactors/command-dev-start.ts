@@ -95,12 +95,13 @@ export class CommandDevStart {
 
     const syncedPools = await this.syncUserPoolRegistries(workspaceRoot);
     await this.syncFilesRegistries(workspaceRoot);
+    const syncedFeeds = await this.syncFeedsRegistries(workspaceRoot);
 
     await this.runInitialCloudCheck(workspaceRoot, devCloudDirectory);
 
     const sdkDevServerPath = this.resolveSdkDevServerPath(devCloudDirectory);
 
-    await this.warnWhenLocalFilesAreNotProtected(workspaceRoot, environmentFile, uiDirectory, syncedPools.length > 0);
+    await this.warnWhenLocalFilesAreNotProtected(workspaceRoot, environmentFile, uiDirectory, syncedPools.length > 0 || syncedFeeds.length > 0);
 
     const apiProcess = this.processSpawner.spawn({
       command: 'npx',
@@ -170,6 +171,15 @@ export class CommandDevStart {
     }
   }
 
+  /** Keep the registries `walde.feed('<name>')` is typed from in step with dev/cloud/src/feeds. */
+  private async syncFeedsRegistries(workspaceRoot: string) {
+    const result = await MakeWaldeWorkspace().feeds({ path: workspaceRoot }).sync().resolve();
+    if (result.isErr()) {
+      throw new UserError(result.unwrapErr().message);
+    }
+    return result.unwrap();
+  }
+
   private async runInitialCloudCheck(workspaceRoot: string, devCloudDirectory: string): Promise<void> {
     try {
       await this.checkCloudCode.execute({ workspaceRoot, cloudDirectory: devCloudDirectory });
@@ -210,7 +220,7 @@ export class CommandDevStart {
     workspaceRoot: string,
     environmentFile: string,
     uiDirectory: string,
-    hasUserPools: boolean,
+    readsManifests: boolean,
   ): Promise<void> {
     const gitignoreContent = await this.readOptionalFile(path.join(workspaceRoot, GITIGNORE_FILE_NAME));
     const storeWarning = gitignoreStoreWarning(gitignoreContent);
@@ -229,7 +239,7 @@ export class CommandDevStart {
     if (trackedWarning !== null) {
       console.warn(trackedWarning);
     }
-    if (hasUserPools) {
+    if (readsManifests) {
       const viteConfigContent = await this.readOptionalFile(path.join(uiDirectory, 'vite.config.ts'));
       const proxyWarning = viteProxyWarning(viteConfigContent);
       if (proxyWarning !== null) {

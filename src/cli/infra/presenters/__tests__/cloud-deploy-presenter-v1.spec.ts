@@ -25,7 +25,7 @@ const COMPLETED: CloudDeploySummary = {
   state: 'completed',
   requestedAt: '2026-12-16T09:58:03.118Z',
   finishedAt: '2026-12-16T09:58:21.540Z',
-  changes: { ...EMPTY_CLOUD_DEPLOY_CHANGES, tasksDeployed: 4, storesCreated: 1, fileStoresCreated: 2, userPoolsUpdated: 1, authorizersUpdated: 1 },
+  changes: { ...EMPTY_CLOUD_DEPLOY_CHANGES, tasksDeployed: 4, storesCreated: 1, fileStoresCreated: 2, feedsCreated: 2, feedsDeleted: 1, userPoolsUpdated: 1, authorizersUpdated: 1 },
 };
 const REFUSED: CloudDeploySummary = {
   deployId: '4ewrx3mq8jyzfllaexuaw-deploy-1797374461832',
@@ -62,7 +62,7 @@ describe('formatCloudDeployList', () => {
       '',
       '4ewrx3mq8jyzfllaexuaw-deploy-1797374640113',
       '  Completed             2026-12-16 09:58:03 UTC   18 s',
-      '  4 tasks deployed · 1 store created · 2 file stores created · 1 user pool updated',
+      '  4 tasks deployed · 1 store created · 2 file stores created · 2 feeds created · 1 feed deleted · 1 user pool updated',
       '',
       '4ewrx3mq8jyzfllaexuaw-deploy-1797374461832',
       '  Refused               2026-12-16 09:41:03 UTC   3 s',
@@ -121,7 +121,7 @@ describe('formatCloudDeployStatus', () => {
       'State      Completed',
       'Requested  2026-12-16 09:58:03 UTC',
       'Finished   2026-12-16 09:58:21 UTC',
-      'Changes    4 tasks deployed · 1 store created · 2 file stores created · 1 user pool updated',
+      'Changes    4 tasks deployed · 1 store created · 2 file stores created · 2 feeds created · 1 feed deleted · 1 user pool updated',
     ].join('\n'));
   });
 

@@ -16,9 +16,12 @@ import { BriefCommandGroupDependencies } from '@/cli/infra/commands/brief/index'
 import { KbCommandGroupDependencies } from '@/cli/infra/commands/kb/index';
 import { FormatCommandGroupDependencies } from '@/cli/infra/commands/format/index';
 import { ApiCommandGroupDependencies } from '@/cli/infra/commands/api/index';
+import { SkillCommandGroupDependencies } from '@/cli/infra/commands/skill/index';
+import { ToolCommandGroupDependencies } from '@/cli/infra/commands/tool/index';
 import { TaskCommandGroupDependencies } from '@/cli/infra/commands/task/index';
 import { EventCommandGroupDependencies } from '@/cli/infra/commands/event/index';
 import { StoreCommandGroupDependencies } from '@/cli/infra/commands/store/index';
+import type { FeedCommandGroupDependencies } from '@/cli/infra/commands/feed/index';
 import type { FilesCommandGroupDependencies } from '@/cli/infra/commands/files/index';
 import type { ChartCommandDependencies } from '@/cli/infra/commands/chart/index';
 import type { LedgerCommandDependencies } from '@/cli/infra/commands/ledger/index';
@@ -53,9 +56,12 @@ export interface DependencyFactory {
   createFormatCommandGroupDependencies(): FormatCommandGroupDependencies;
   createApiCommandGroupDependencies(): ApiCommandGroupDependencies;
   createTaskCommandGroupDependencies(): TaskCommandGroupDependencies;
+  createSkillCommandGroupDependencies(): SkillCommandGroupDependencies;
+  createToolCommandGroupDependencies(): ToolCommandGroupDependencies;
   createEventCommandGroupDependencies(): EventCommandGroupDependencies;
   createStoreCommandGroupDependencies(): StoreCommandGroupDependencies;
   createFilesCommandGroupDependencies(): FilesCommandGroupDependencies;
+  createFeedCommandGroupDependencies(): FeedCommandGroupDependencies;
   createChartCommandDependencies(): ChartCommandDependencies;
   createLedgerCommandDependencies(): LedgerCommandDependencies;
   createUserPoolCommandGroupDependencies(): UserPoolCommandGroupDependencies;
