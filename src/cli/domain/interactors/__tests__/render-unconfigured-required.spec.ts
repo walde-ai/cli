@@ -15,6 +15,14 @@ describe('renderUnconfiguredRequired (#1942)', () => {
     ].join('\n'));
   });
 
+  it('names a connector once for the entries of its tools (#2024)', () => {
+    expect(renderUnconfiguredRequired([{ name: 'STRIPE_SECRET_KEY', kind: 'secret', usedBy: ['connector:stripe'] }])).toBe([
+      '1 required entry has no value; the tasks that need it answer "Task misconfigured" until it is set:',
+      '  STRIPE_SECRET_KEY  secret  connector stripe',
+      'Set each with: walde env set <name>',
+    ].join('\n'));
+  });
+
   it('names the first five users of an entry and counts the rest', () => {
     const usedBy = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
     expect(renderUnconfiguredRequired([{ name: 'TOKEN', kind: 'secret', usedBy }]).split('\n')[1]).toBe('  TOKEN  secret  a, b, c, d, e and 2 more');

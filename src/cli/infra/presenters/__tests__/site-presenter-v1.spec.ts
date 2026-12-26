@@ -21,6 +21,16 @@ function makeSite(code: string | null): Site {
   return new Site('f3l28mzjgir93hs641qp0', 'bonanno-prod', SiteState.UPDATE_REQUESTED, 'eu-central-1', none(), [], null, code === null ? none() : some(code as never));
 }
 
+describe('SitePresenterV1 requestDeleteConfirmation', () => {
+  it('names the cases, which nothing brings back', async () => {
+    const confirm = vi.fn(async () => true);
+    const presenter = new SitePresenterV1({ start: vi.fn(), stop: vi.fn(), succeed: vi.fn(), fail: vi.fn() }, { text: vi.fn(), select: vi.fn(), confirm, password: vi.fn() }, DefaultPresenterConfig);
+    await expect(presenter.requestDeleteConfirmation('site-1')).resolves.toBe(true);
+    const question = 'Are you sure you want to delete site site-1 with all its cases, their runs, comments and files? This cannot be undone.';
+    expect(confirm).toHaveBeenCalledWith(question, false, { skipFlag: '--confirm' });
+  });
+});
+
 describe('SitePresenterV1 presentSiteCreated primary language line', () => {
   afterEach(() => {
     vi.restoreAllMocks();

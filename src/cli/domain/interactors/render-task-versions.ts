@@ -1,13 +1,19 @@
 /** The most versions one line names. */
 const VERSIONS_PER_LINE = 10;
 
-function line(label: string, versions: readonly string[]): string[] {
+/** The line that names the versions after what it says of them; no line for no version. */
+function line(says: string, versions: readonly string[]): string[] {
   if (versions.length === 0) {
     return [];
   }
   const named = versions.slice(0, VERSIONS_PER_LINE).join(', ');
   const more = versions.length - VERSIONS_PER_LINE;
-  return [`${label}: ${named}${more > 0 ? ` and ${more} more` : ''}`];
+  return [`${says} ${named}${more > 0 ? ` and ${more} more` : ''}`];
+}
+
+/** The line of a push on the workflows it gave a new version; nothing when no workflow changed. */
+export function renderPublishedWorkflows(publishedWorkflows: readonly string[]): readonly string[] {
+  return line('Published', publishedWorkflows);
 }
 
 /**
@@ -20,7 +26,7 @@ export function renderTaskVersions(deploy: {
   readonly keptTaskVersions: readonly string[];
 }): readonly string[] {
   return [
-    ...line('New task versions', deploy.publishedTaskVersions),
-    ...line('Kept for workflows and running cases', deploy.keptTaskVersions),
+    ...line('New task versions:', deploy.publishedTaskVersions),
+    ...line('Kept for workflows and running cases:', deploy.keptTaskVersions),
   ];
 }

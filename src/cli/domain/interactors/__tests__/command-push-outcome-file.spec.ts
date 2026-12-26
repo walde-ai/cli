@@ -46,7 +46,7 @@ function harness(options: {
   const outcomes: PushOutcome[] = [];
   const push = vi.fn(() => ({
     resolve: options.cloudPush ?? (async () => ok({
-      deployId: DEPLOY_ID, deployState: 'completed', changes: EMPTY_CLOUD_DEPLOY_CHANGES, publishedTaskVersions: [], keptTaskVersions: [], containerWarnings: [],
+      deployId: DEPLOY_ID, deployState: 'completed', changes: EMPTY_CLOUD_DEPLOY_CHANGES, publishedTaskVersions: [], keptTaskVersions: [], publishedWorkflows: [], containerWarnings: [],
       created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [],
       authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
     })),

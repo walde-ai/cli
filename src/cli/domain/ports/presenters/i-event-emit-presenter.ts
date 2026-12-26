@@ -1,10 +1,12 @@
-import type { LocalEventDelivery } from '@walde.ai/sdk';
+import type { LocalEventDelivery, LocalEventStartedRun } from '@walde.ai/sdk';
 
 /** What `walde event emit` published: the event, the id of the publication, and one delivery per subscribed task. */
 export interface EventEmitDocument {
   readonly name: string;
   readonly eventId: string;
   readonly delivered: readonly LocalEventDelivery[];
+  /** The runs that the event began. Absent from a dev server that runs no workflows. */
+  readonly started?: readonly LocalEventStartedRun[];
 }
 
 /**

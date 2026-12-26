@@ -13,8 +13,8 @@ export function createEventEmitCommand(_deps: EventEmitDependencies): Command {
   const command = new Command('emit');
 
   command
-    .description('Publish an application event to the tasks of the running walde dev that subscribe to it')
-    .argument('<name>', 'The event name, which a task of the workspace subscribes to')
+    .description('Publish an application event to the tasks and workflows of the running walde dev that subscribe to it')
+    .argument('<name>', 'The event name, which a task or a workflow of the project subscribes to')
     // Not a requiredOption on purpose: the interactor refuses a missing --data with the message that names the payload, before any request.
     .option('--data <json>', 'The payload of the event, a JSON object (required)')
     .option('--target-path <path>', 'Project root path (defaults to the nearest workspace root)')

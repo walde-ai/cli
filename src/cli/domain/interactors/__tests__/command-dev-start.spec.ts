@@ -199,6 +199,22 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
     expect(spawner.spawns.find((spawn): boolean => spawn.args.includes('run'))?.cwd).toBe(path.join(workspaceRoot, 'dev/ui'));
   });
 
+  it('writes the registry of the case categories before the type check that reads it', async () => {
+    const { command, checkFn } = harness({
+      'walde.json': '{}',
+      'dev/cloud/src/cases/categories.ts': "import { WaldeCaseCategories } from '@walde.ai/sdk';\nexport class OrderCategories extends WaldeCaseCategories {\n  readonly paths = ['orders'] as const;\n}\n",
+    });
+    const registries: string[] = [];
+    checkFn.mockImplementationOnce(async () => {
+      registries.push(fs.readFileSync(path.join(workspaceRoot, 'dev/cloud/src/walde-case-categories-registry.ts'), 'utf8'));
+      return { passed: true, output: '' };
+    });
+
+    await command.execute({});
+
+    expect(registries).toEqual([expect.stringContaining("import type * as categories from './cases/categories';")]);
+  });
+
   it('warns when a project declares a user pool and dev/ui/vite.config.ts still proxies ^/_walde/api', async () => {
     const { command } = harness({
       'walde.json': '{}',

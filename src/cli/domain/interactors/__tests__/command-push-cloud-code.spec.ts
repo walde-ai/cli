@@ -45,7 +45,7 @@ const SETTINGS: WaldeAdminConfigData = {
 
 const DEPLOY_ID = 'site-prod-deploy-1797374640113';
 /** A completed deploy that changed nothing: the base of every push result. */
-const COMPLETED = { deployId: DEPLOY_ID, deployState: 'completed' as const, changes: EMPTY_CLOUD_DEPLOY_CHANGES, publishedTaskVersions: [], keptTaskVersions: [], containerWarnings: [] as readonly string[] };
+const COMPLETED = { deployId: DEPLOY_ID, deployState: 'completed' as const, changes: EMPTY_CLOUD_DEPLOY_CHANGES, publishedTaskVersions: [], keptTaskVersions: [], publishedWorkflows: [], containerWarnings: [] as readonly string[], workflowTriggerSummary: [] };
 const COMPLETED_LINE = `Cloud code deploy ${DEPLOY_ID} completed: no resource changes`;
 
 type DirectoriesParams = { tasks: readonly string[]; stores: string; userPools: string };
@@ -82,7 +82,7 @@ function makeHarness() {
       deleted: [],
       warnings: [],
       unconfiguredRequired: [], unconfiguredRequiredEntries: [],
-      undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [],
+      undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [],
       authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
     }),
   }));
@@ -191,6 +191,25 @@ describe('CommandPush cloud code step', () => {
     });
   });
 
+  it.each(['walde push', 'walde cloud push'])('%s writes the registry of the case categories before the type check that reads it', async (command) => {
+    const project = makeProject({}, {
+      'dev/cloud/package.json': '{}',
+      'dev/cloud/src/cases/categories.ts': "import { WaldeCaseCategories } from '@walde.ai/sdk';\nexport class OrderCategories extends WaldeCaseCategories {\n  readonly paths = ['orders'] as const;\n}\n",
+    });
+    const harness = makeHarness();
+    const registries: string[] = [];
+    harness.typeCheck.mockImplementationOnce(async () => {
+      registries.push(fs.readFileSync(project.dir('dev/cloud/src/walde-case-categories-registry.ts'), 'utf8'));
+      return { passed: true, output: '' };
+    });
+
+    await (command === 'walde push'
+      ? harness.commandPush.execute(harness.workspaceConfig, project.root, {})
+      : harness.commandCloudPush.executeResolved(harness.workspaceConfig, project.root, {}));
+
+    expect(registries).toEqual([expect.stringContaining("import type * as categories from './cases/categories';")]);
+  });
+
   it('pushes nothing when Type-checking cloud code fails', async () => {
     const project = makeProject(
       { 'dev/cloud/src/apis': true },
@@ -286,7 +305,7 @@ describe('CommandPush cloud code step', () => {
     });
   });
 
-  it.each(['tools', 'skills', 'agents'])('pushes the cloud code for a project that has %s/ alone', async (directory) => {
+  it.each(['tools', 'skills', 'connectors', 'agents', 'steps', 'workflows', 'cases'])('pushes the cloud code for a project that has %s/ alone', async (directory) => {
     const project = makeProject({ [`dev/cloud/src/${directory}`]: true });
     const harness = makeHarness();
 
@@ -336,7 +355,7 @@ describe('CommandPush cloud code step', () => {
   it('succeeds with a warning, and uploads the UI, when the platform cannot report the deploy outcome', async () => {
     const project = makeProject({ 'dev/cloud/src/tasks': true });
     const harness = makeHarness();
-    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, deployState: 'unconfirmed' as const, created: [], updated: [], deleted: [], warnings: [UNCONFIRMED_DEPLOY_WARNING], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, deployState: 'unconfirmed' as const, created: [], updated: [], deleted: [], warnings: [UNCONFIRMED_DEPLOY_WARNING], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
 
@@ -349,11 +368,11 @@ describe('CommandPush cloud code step', () => {
   it('prints the custom paths of a push between its triggers and its shared Lambdas (#2045)', async () => {
     const project = makeProject({ 'dev/cloud/src/tasks': true });
     const customPaths = [{ apiName: 'stripe-webhook', urlPath: '/_walde/api/webhooks/stripe', auth: 'public' as const }];
-    const triggerSummary = [{ taskName: 'sync-crm', triggerId: 'poll', kind: 'schedule', description: 'every 15 minutes' }];
+    const triggerSummary = [{ taskName: 'sync-crm', triggerId: 'poll', kind: 'schedule', runsIn: 'lambda' as const, description: 'every 15 minutes' }];
     const sharedLambdas = [{ runtime: 'orders', kind: 'pooled' as const, lambdaName: 'site-1-5f1c9a2e', tasks: ['get-order'], permissions: ['store orders: read'], secrets: [] }];
     for (const run of ['push', 'cloud push'] as const) {
       const harness = makeHarness();
-      harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary, sharedLambdas, customPaths, authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+      harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary, sharedLambdas, containerPools: [], customPaths, authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
       if (run === 'push') {
         await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
@@ -374,7 +393,7 @@ describe('CommandPush cloud code step', () => {
     const sharedLambdas = [{ runtime: 'orders', kind: 'pooled' as const, lambdaName: 'site-1-5f1c9a2e', tasks: ['get-order'], permissions: ['store orders: read'], secrets: [] }];
     for (const run of ['push', 'cloud push'] as const) {
       const harness = makeHarness();
-      harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas, customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+      harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas, containerPools: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
       if (run === 'push') {
         await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
@@ -393,7 +412,7 @@ describe('CommandPush cloud code step', () => {
       harness.push.mockReturnValueOnce({ resolve: async () => ok({
         ...COMPLETED,
         changes: { ...EMPTY_CLOUD_DEPLOY_CHANGES, tasksDeployed: 4, storesCreated: 1, fileStoresCreated: 1, feedsCreated: 1, authorizersUpdated: 1 },
-        created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [],
+        created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [],
         authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
       }) });
 
@@ -415,7 +434,7 @@ describe('CommandPush cloud code step', () => {
         ...COMPLETED,
         publishedTaskVersions: ['orders.accept@5', 'orders.summarize@2'],
         keptTaskVersions: Array.from({ length: 12 }, (_, index) => `orders.accept@${index + 1}`),
-        created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [],
+        created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [],
         authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
       }) });
 
@@ -433,11 +452,45 @@ describe('CommandPush cloud code step', () => {
     }
   });
 
+  it('prints the workflows a push published after the deploy line with its counts, then the task versions, and no line when it published none', async () => {
+    const project = makeProject({ 'dev/cloud/src/tasks': true });
+    for (const run of ['push', 'cloud push'] as const) {
+      const harness = makeHarness();
+      const deployed = {
+        ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [],
+        authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
+      };
+      harness.push
+        .mockReturnValueOnce({ resolve: async () => ok({
+          ...deployed,
+          changes: { ...EMPTY_CLOUD_DEPLOY_CHANGES, tasksDeployed: 4, workflowsPublished: 1, caseCategoriesAdded: 4 },
+          publishedWorkflows: ['handle-customer-request@1'],
+          publishedTaskVersions: ['classify@1'],
+        }) })
+        .mockReturnValueOnce({ resolve: async () => ok(deployed) });
+
+      for (let push = 0; push < 2; push += 1) {
+        if (run === 'push') {
+          await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
+        } else {
+          await harness.commandCloudPush.executeResolved(harness.workspaceConfig, project.root, {});
+        }
+      }
+
+      expect(harness.infos).toEqual([
+        `Cloud code deploy ${DEPLOY_ID} completed: 4 tasks deployed · 1 workflow published · 4 case categories added`,
+        'Published handle-customer-request@1',
+        'New task versions: classify@1',
+        `Cloud code deploy ${DEPLOY_ID} completed: no resource changes`,
+      ]);
+    }
+  });
+
   it('prints what the platform says about containers under the deploy line, in both commands', async () => {
     const project = makeProject({ 'dev/cloud/src/tasks': true });
     for (const run of ['push', 'cloud push'] as const) {
       const harness = makeHarness();
-      harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, containerWarnings: ['This account can run 6 vCPU at the same time and this project can use 16.'], created: [], updated: [], deleted: [], warnings: ['another warning'], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+      harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, containerWarnings: ['This account can run 6 vCPU at the same time and this project can use 16.'], created: [], updated: [], deleted: [], warnings: ['another warning'], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
       if (run === 'push') {
         await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
@@ -453,7 +506,7 @@ describe('CommandPush cloud code step', () => {
     const project = makeProject({ 'dev/cloud/src/stores': true });
     const harness = makeHarness();
     const warning = "Store 'leads': part of schema 2026-12-05 cannot be checked by the platform. Edits from the hub, the CLI and the admin SDK skip those rules; your handlers still enforce them.";
-    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
     await harness.commandPush.execute(harness.workspaceConfig, project.root, {});
 
@@ -471,7 +524,7 @@ describe('CommandPush cloud code step', () => {
         deleted: [],
         warnings: [],
         unconfiguredRequired: [], unconfiguredRequiredEntries: [],
-        undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [],
+        undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [],
         authSummary: {
           defaultPool: 'users',
           public: [{ name: 'submit-contact-form', detail: '' }],
@@ -518,9 +571,9 @@ describe('CommandPush cloud code step', () => {
     const harness = makeHarness();
     harness.push.mockImplementationOnce(((options: { onUndeclaredReads?: (reads: readonly UndeclaredEnvironmentRead[]) => void }) => ({
       resolve: async () => {
-        options.onUndeclaredReads?.([{ taskName: 'get-plan', kind: 'secret', name: 'API_TOKEN', computed: false, filePath: 'dev/cloud/src/lib/rates.ts', line: 14, sharedRuntime: false }]);
+        options.onUndeclaredReads?.([{ taskName: 'get-plan', kind: 'secret', name: 'API_TOKEN', computed: false, filePath: 'dev/cloud/src/lib/rates.ts', line: 14, sharedRuntime: false, runByWorkflow: false, runsAsJob: false }]);
         expect(harness.warnings).toHaveLength(1);
-        return ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } });
+        return ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } });
       },
     })) as never);
 
@@ -543,7 +596,7 @@ describe('CommandPush cloud code step', () => {
       resolve: async () => {
         options.onNewRequiredEntries?.([{ name: 'ECB_REFERENCE_RATES_URL', kind: 'variable', usedBy: ['get-rates'] }]);
         expect(harness.warnings).toHaveLength(1);
-        return ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } });
+        return ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } });
       },
     })) as never);
 
@@ -564,7 +617,7 @@ describe('CommandPush cloud code step', () => {
     const harness = makeHarness();
     harness.push.mockReturnValueOnce({
       resolve: async () => ok({
-        ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
+        ...COMPLETED, created: [], updated: [], deleted: [], warnings: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
         unconfiguredRequired: ['CRM_API_TOKEN', 'CRM_URL'],
         unconfiguredRequiredEntries: [
           { name: 'CRM_API_TOKEN', kind: 'secret' as const, usedBy: ['sync-crm', 'user-pool:customers'] },
@@ -669,7 +722,7 @@ describe('CommandCloudApiPush directories and type-checking', () => {
     const project = makeProject({ 'dev/cloud/src/apis': true, 'dev/cloud/src/stores': true });
     const harness = makeHarness();
     const warning = "Store 'leads': part of schema 2026-12-05 cannot be checked by the platform.";
-    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
+    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...COMPLETED, created: [], updated: [], deleted: [], warnings: [warning], unconfiguredRequired: [], unconfiguredRequiredEntries: [], undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [], authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] } }) });
 
     await harness.commandCloudApiPush.executeResolved(harness.workspaceConfig, project.root, {});
 
@@ -687,7 +740,7 @@ describe('CommandCloudApiPush directories and type-checking', () => {
         deleted: [],
         warnings: [],
         unconfiguredRequired: [], unconfiguredRequiredEntries: [],
-        undeclaredReads: [], triggerSummary: [], sharedLambdas: [], customPaths: [],
+        undeclaredReads: [], triggerSummary: [], sharedLambdas: [], containerPools: [], customPaths: [],
         authSummary: {
           defaultPool: 'users',
           public: [],
@@ -821,8 +874,8 @@ describe('the trigger summary of walde push and walde cloud push', () => {
   });
 
   const TRIGGERS = [
-    { taskName: 'daily-lead-digest', triggerId: 'nightly', kind: 'schedule', description: 'every day at 08:00 Europe/Rome' },
-    { taskName: 'sync-crm', triggerId: 'poll', kind: 'schedule', description: 'every 15 minutes' },
+    { taskName: 'daily-lead-digest', triggerId: 'nightly', kind: 'schedule', runsIn: 'lambda' as const, description: 'every day at 08:00 Europe/Rome' },
+    { taskName: 'sync-crm', triggerId: 'poll', kind: 'schedule', runsIn: 'lambda' as const, description: 'every 15 minutes' },
   ];
   const deployedWith = (triggerSummary: unknown) => ok<CloudApiDeployResult>({
     ...COMPLETED,
@@ -831,7 +884,7 @@ describe('the trigger summary of walde push and walde cloud push', () => {
     deleted: [],
     warnings: [],
     unconfiguredRequired: [], unconfiguredRequiredEntries: [],
-    undeclaredReads: [], triggerSummary: triggerSummary as CloudApiDeployResult['triggerSummary'], sharedLambdas: [], customPaths: [],
+    undeclaredReads: [], triggerSummary: triggerSummary as CloudApiDeployResult['triggerSummary'], sharedLambdas: [], containerPools: [], customPaths: [],
     authSummary: { defaultPool: '', public: [], authenticated: [], restricted: [] },
   });
 
@@ -853,6 +906,26 @@ describe('the trigger summary of walde push and walde cloud push', () => {
     bare.push.mockReturnValueOnce({ resolve: async () => deployedWith([]) });
     await bare.commandPush.execute(bare.workspaceConfig, project.root, {});
     expect(bare.infos).toEqual([COMPLETED_LINE]);
+  });
+
+  it.each(['push', 'cloud push'])('walde %s prints the triggers of the workflows after those of the tasks', async (command) => {
+    const project = makeProject({ 'dev/cloud/src/tasks': true });
+    const harness = makeHarness();
+    const workflowTriggerSummary = [
+      { workflowName: 'handle-customer-request', triggerId: 'monday-check', kind: 'schedule' as const, description: 'every monday at 08:00 Europe/Rome' },
+      { workflowName: 'handle-customer-request', triggerId: 'received', kind: 'event' as const, description: 'request.received' },
+    ];
+    harness.push.mockReturnValueOnce({ resolve: async () => ok({ ...deployedWith(TRIGGERS).unwrap(), workflowTriggerSummary }) });
+
+    await (command === 'push'
+      ? harness.commandPush.execute(harness.workspaceConfig, project.root, {})
+      : harness.commandCloudPush.executeResolved(harness.workspaceConfig, project.root, {}));
+
+    expect(harness.infos).toEqual([
+      COMPLETED_LINE,
+      expect.stringMatching(/^Triggers \(2\):/),
+      'Workflow triggers (2):\n  handle-customer-request  monday-check  schedule  every monday at 08:00 Europe/Rome\n  handle-customer-request  received      event     request.received',
+    ]);
   });
 
   it('walde cloud push prints the same rows after its own push step', async () => {

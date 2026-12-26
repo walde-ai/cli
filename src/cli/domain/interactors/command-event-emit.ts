@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import * as path from 'path';
 
 import { FileWorkspaceConfigRepo, LOCAL_DEV_SERVER_PORT, MakeWaldeWorkspace } from '@walde.ai/sdk';
@@ -27,7 +28,7 @@ export interface CommandEventEmitOptions {
  * one line per subscriber with its outcome and sets the exit code 0. The
  * command requires a workspace, reads the project's subscribed event names
  * from its task files the way the push reads them, and refuses a name
- * nothing subscribes to before any request: within one project every task
+ * nothing subscribes to before any request, unless the project has workflows: within one project every task
  * is local, so an event with no subscriber is a typo or a missing trigger.
  * A `--data` that is missing or not a JSON object, a dev server that is not
  * running, and a workspace that cannot be found are refused with the exit
@@ -49,7 +50,8 @@ export class CommandEventEmit {
       throw new UserError(triggers.unwrapErr());
     }
     const subscribed = [...new Set(triggers.unwrap().flatMap((task) => task.triggers.flatMap((trigger) => trigger.eventName !== undefined ? [trigger.eventName] : [])))].sort();
-    if (!subscribed.includes(options.name)) {
+    // Reading a workflow takes a compiler, so the dev server says whether one starts on this event.
+    if (!subscribed.includes(options.name) && !hasWorkflows(targetPath)) {
       this.presenter.presentUnknownEvent(`No task subscribes to ${options.name}. ${subscribed.length > 0 ? `Subscribed events: ${subscribed.join(', ')}.` : 'This workspace subscribes to none; create a task with walde task create --kind task --trigger event --event <name>.'}`);
       return;
     }
@@ -63,7 +65,8 @@ export class CommandEventEmit {
       this.refuse(result.unwrapErr());
       return;
     }
-    this.presenter.presentPublished({ name: options.name, eventId: result.unwrap().eventId, delivered: result.unwrap().delivered });
+    const { eventId, delivered, started } = result.unwrap();
+    this.presenter.presentPublished({ name: options.name, eventId, delivered, ...(started === undefined ? {} : { started }) });
   }
 
   private refuse(error: WaldeError): void {
@@ -95,6 +98,11 @@ export class CommandEventEmit {
 
     return found.rootPath;
   }
+}
+
+function hasWorkflows(targetPath: string): boolean {
+  const directory = path.join(targetPath, 'dev/cloud/src/workflows');
+  return fs.existsSync(directory) && fs.readdirSync(directory).some((file) => file.endsWith('.ts'));
 }
 
 function parseData(data: string | undefined): Record<string, unknown> {

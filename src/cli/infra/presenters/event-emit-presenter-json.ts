@@ -7,7 +7,8 @@ import type { EventEmitDocument, IEventEmitPresenter } from '@/cli/domain/ports/
  */
 export class EventEmitPresenterJson implements IEventEmitPresenter {
   presentPublished(document: EventEmitDocument): void {
-    console.log(JSON.stringify({ name: document.name, eventId: document.eventId, delivered: document.delivered }));
+    const { name, eventId, delivered, started } = document;
+    console.log(JSON.stringify({ name, eventId, delivered, ...(started === undefined ? {} : { started }) }));
     process.exitCode = 0;
   }
 

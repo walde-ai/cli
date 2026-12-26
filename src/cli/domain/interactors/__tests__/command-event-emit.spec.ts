@@ -1,5 +1,8 @@
+import * as fs from 'fs';
 import * as http from 'http';
 import * as net from 'net';
+import * as os from 'os';
+import * as path from 'path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -148,6 +151,30 @@ describe('CommandEventEmit', () => {
     expect(presenter.unknown).toEqual(['No task subscribes to lead.creted. Subscribed events: lead.created.']);
     expect(requests).toEqual([]);
     expect(presenter.published).toEqual([]);
+  });
+
+  it('asks the dev server about an event that only a workflow may subscribe to, and names the runs it started', async () => {
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), 'walde-event-emit-'));
+    fs.mkdirSync(path.join(project, 'dev/cloud/src/workflows'), { recursive: true });
+    fs.writeFileSync(path.join(project, 'dev/cloud/src/workflows/triage.ts'), '');
+    answer = { status: 200, body: JSON.stringify({ eventId: 'e-3', delivered: [], started: [{ workflow: 'triage', caseReference: 9 }] }) };
+
+    try {
+      await new CommandEventEmit(new EventEmitPresenterV1()).execute({ name: 'order.paid', data: '{}', targetPath: project, port });
+      await new CommandEventEmit(new EventEmitPresenterJson()).execute({ name: 'order.paid', data: '{}', targetPath: project, port });
+      expect(lines).toEqual([
+        'Published order.paid (event e-3) to 0 tasks',
+        'Started triage on case #9',
+        '{"name":"order.paid","eventId":"e-3","delivered":[],"started":[{"workflow":"triage","caseReference":9}]}',
+      ]);
+
+      answer = { status: 404, body: JSON.stringify({ code: 'unknown-event', error: 'No task or workflow subscribes to order.paid.' }) };
+      const presenter = recordingPresenter();
+      await new CommandEventEmit(presenter).execute({ name: 'order.paid', data: '{}', targetPath: project, port });
+      expect(presenter.unknown).toEqual(['No task or workflow subscribes to order.paid.']);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it('refuses a workspace that subscribes to no event with the command that creates a subscriber', async () => {

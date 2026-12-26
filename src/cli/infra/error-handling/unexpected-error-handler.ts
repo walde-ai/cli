@@ -1,4 +1,6 @@
 import { WaldeUnexpectedError } from '@walde.ai/sdk';
+import { printableBlock } from '@/cli/domain/utils/terminal-text';
+
 import { ErrorHandler } from './base-error-handler';
 
 /**
@@ -6,12 +8,12 @@ import { ErrorHandler } from './base-error-handler';
  */
 export class UnexpectedErrorHandler extends ErrorHandler<WaldeUnexpectedError> {
   handle(error: WaldeUnexpectedError): void {
-    console.error(error.message);
+    console.error(printableBlock(`${error.message}`, ''));
     
     if (error.cause) {
-      console.error(`Caused by: ${error.cause.message}`);
+      console.error(printableBlock(`Caused by: ${error.cause.message}`, ''));
       if (error.cause.stack) {
-        console.error(error.cause.stack);
+        console.error(printableBlock(error.cause.stack, ''));
       }
     }
     process.exit(1);

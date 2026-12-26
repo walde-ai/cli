@@ -2,6 +2,7 @@ import chalk from 'chalk';
 import Table from 'cli-table3';
 import type { SiteEnvironment } from '@walde.ai/sdk';
 
+import { userLabel } from '@/cli/domain/interactors/render-unconfigured-required';
 import type { IPromptComponent } from '@/cli/domain/ports/presenters/components/i-prompt-component';
 import type { IEnvPresenter } from '@/cli/domain/ports/presenters/i-env-presenter';
 
@@ -50,7 +51,7 @@ export class EnvPresenterV1 implements IEnvPresenter {
           entry.name,
           entry.kind,
           valueCell,
-          entry.usedBy.join(', '),
+          entry.usedBy.map(userLabel).join(', '),
         ]);
       }
 

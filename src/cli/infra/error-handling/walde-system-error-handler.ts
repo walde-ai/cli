@@ -1,5 +1,7 @@
 import chalk from 'chalk';
 import { WaldeSystemError } from '@walde.ai/sdk';
+import { printableBlock, printableJson } from '@/cli/domain/utils/terminal-text';
+
 import { ErrorHandler } from './base-error-handler';
 
 /**
@@ -7,16 +9,16 @@ import { ErrorHandler } from './base-error-handler';
  */
 export class WaldeSystemErrorHandler extends ErrorHandler<WaldeSystemError> {
   handle(error: WaldeSystemError): void {
-    console.error(chalk.red(`✗ Error: ${error.message}`));
+    console.error(chalk.red(printableBlock(`✗ Error: ${error.message}`, '')));
     
     if (error.details) {
-      console.error(`Details: ${JSON.stringify(error.details, null, 2)}`);
+      console.error(`Details: ${printableJson(error.details, 'lines')}`);
     }
     
     if (error.cause) {
-      console.error(`Caused by: ${error.cause.message}`);
+      console.error(printableBlock(`Caused by: ${error.cause.message}`, ''));
       if (error.cause.stack) {
-        console.error(error.cause.stack);
+        console.error(printableBlock(error.cause.stack, ''));
       }
     }
     

@@ -5,12 +5,14 @@ import { createCloudApiCommandGroup, CloudApiCommandGroupDependencies } from './
 import { createCloudPushCommand, CloudPushDependencies } from './push';
 import { createCloudDeployCommandGroup, CloudDeployCommandGroupDependencies } from './deploy/index';
 import { createCloudErrorCommand, CloudErrorDependencies } from './error';
+import { createCloudVersionCommandGroup, type CloudVersionCommandGroupDependencies } from './version/index';
 
 export type CloudCommandGroupDependencies = {
   push: CloudPushDependencies;
   api: CloudApiCommandGroupDependencies;
   deploy: CloudDeployCommandGroupDependencies;
   error: CloudErrorDependencies;
+  version: CloudVersionCommandGroupDependencies;
 };
 
 export function createCloudCommandGroup(deps: CloudCommandGroupDependencies): Command {
@@ -21,6 +23,7 @@ export function createCloudCommandGroup(deps: CloudCommandGroupDependencies): Co
   command.addCommand(withCommonOptions(createCloudApiCommandGroup(deps.api)));
   command.addCommand(withCommonOptions(createCloudDeployCommandGroup(deps.deploy)));
   command.addCommand(withCommonOptions(createCloudErrorCommand(deps.error)));
+  command.addCommand(withCommonOptions(createCloudVersionCommandGroup(deps.version)));
 
   return command;
 }

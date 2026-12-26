@@ -10,7 +10,9 @@ import {
   WaldeCloudDeployError,
   type CloudApiAuthSummary,
   type CloudApiCustomPath,
+  type CloudContainerPoolGroup,
   type CloudDeployTriggerSummaryRow,
+  type CloudDeployWorkflowTriggerSummaryRow,
   type CloudSharedLambda,
   type UnconfiguredRequiredEntry,
 } from '@walde.ai/sdk';
@@ -24,17 +26,18 @@ import { CheckCloudCode } from '@/cli/domain/interactors/check-cloud-code';
 import { checkEnvLocalGitTracked } from '@/cli/domain/interactors/local-env-file-checks';
 import { commandFailureError } from '@/cli/domain/utils/command-failure';
 import { renderCustomPaths } from '@/cli/domain/interactors/render-custom-paths';
+import { renderContainerPools } from '@/cli/domain/interactors/render-container-pools';
 import { renderContainerWarning } from '@/cli/domain/interactors/render-container-warning';
 import { renderSharedLambdas } from '@/cli/domain/interactors/render-shared-lambdas';
-import { renderTaskVersions } from '@/cli/domain/interactors/render-task-versions';
-import { renderTriggerSummary } from '@/cli/domain/interactors/render-trigger-summary';
+import { renderPublishedWorkflows, renderTaskVersions } from '@/cli/domain/interactors/render-task-versions';
+import { renderTriggerSummary, renderWorkflowTriggerSummary } from '@/cli/domain/interactors/render-trigger-summary';
 import { renderUndeclaredReads } from '@/cli/domain/interactors/render-undeclared-reads';
 import { renderNewRequired, renderUnconfiguredRequired } from '@/cli/domain/interactors/render-unconfigured-required';
 import { UserError } from '@/cli/domain/exceptions';
 import { relative, resolve } from 'path';
 
 /** The directories of the code an agent is made of, which the cloud push reads beside the stores. */
-const AGENT_DIRECTORIES: readonly string[] = ['dev/cloud/src/tools', 'dev/cloud/src/skills', 'dev/cloud/src/agents'];
+const AGENT_DIRECTORIES: readonly string[] = ['dev/cloud/src/tools', 'dev/cloud/src/skills', 'dev/cloud/src/connectors', 'dev/cloud/src/agents', 'dev/cloud/src/steps'];
 
 /**
  * The message `walde push` prints when the UI output folder is missing after
@@ -171,13 +174,17 @@ export class CommandPush {
         if (synced.isErr()) {
           throw synced.unwrapErr();
         }
-        // The registries `walde.files('<name>')` and `walde.feed('<name>')`
-        // are typed from sync in this step: a step of their own would need a
+        // The registries `walde.files('<name>')`, `walde.feed('<name>')` and
+        // `this.context.case` are typed from sync in this step: a step of their own would need a
         // new PushStepId, which the platform's deployment failure reasons do
         // not know yet.
         const syncedFiles = await MakeWaldeWorkspace().fileStores({ path: rootPath }).sync().resolve();
         if (syncedFiles.isErr()) {
           throw syncedFiles.unwrapErr();
+        }
+        const syncedCategories = await MakeWaldeWorkspace().caseCategories({ path: rootPath }).sync().resolve();
+        if (syncedCategories.isErr()) {
+          throw syncedCategories.unwrapErr();
         }
         const syncedFeeds = await MakeWaldeWorkspace().feeds({ path: rootPath }).sync().resolve();
         if (syncedFeeds.isErr()) {
@@ -209,7 +216,7 @@ export class CommandPush {
 
     // The cloud code goes before the UI: the tasks of dev/cloud/src/tasks and
     // dev/cloud/src/apis alongside the stores and user pools travel in one
-    // push, and a project needs any of the four directories to have it. The
+    // push, and a project needs any of the directories below to have it. The
     // stores and user pools directories are always passed, existing or not;
     // a missing directory means none. The SDK push waits for the deploy's
     // outcome and errs when the platform refuses or fails it, which stops
@@ -228,14 +235,19 @@ export class CommandPush {
     const cloudApisPath = resolve(rootPath, 'dev/cloud/src/apis');
     const cloudStoresPath = resolve(rootPath, 'dev/cloud/src/stores');
     const cloudUserPoolsPath = resolve(rootPath, 'dev/cloud/src/user-pools');
-    // The presets directory is read beside the user pools one by the push.
+    // The push reads the presets directory beside the user pools one, and the
+    // workflows and cases directories beside the stores one.
     const cloudPresetsPath = resolve(rootPath, 'dev/cloud/src/presets');
+    const cloudWorkflowsPath = resolve(rootPath, 'dev/cloud/src/workflows');
+    const cloudCasesPath = resolve(rootPath, 'dev/cloud/src/cases');
     if (
       existsSync(cloudTasksPath) ||
       existsSync(cloudApisPath) ||
       existsSync(cloudStoresPath) ||
       existsSync(cloudUserPoolsPath) ||
       existsSync(cloudPresetsPath) ||
+      existsSync(cloudWorkflowsPath) ||
+      existsSync(cloudCasesPath) ||
       AGENT_DIRECTORIES.some((directory) => existsSync(resolve(rootPath, directory)))
     ) {
       const trackedWarning = checkEnvLocalGitTracked(rootPath);
@@ -252,7 +264,9 @@ export class CommandPush {
       let versionLines: readonly string[] = [];
       let containerWarnings: readonly string[] = [];
       let triggerSummary: readonly CloudDeployTriggerSummaryRow[] = [];
+      let workflowTriggerSummary: readonly CloudDeployWorkflowTriggerSummaryRow[] = [];
       let sharedLambdas: readonly CloudSharedLambda[] = [];
+      let containerPools: readonly CloudContainerPoolGroup[] = [];
       let customPaths: readonly CloudApiCustomPath[] = [];
       await this.runStep(progress, 'cloud-push', 'Pushing cloud code...', async () => {
         const result = await walde.site({ id: siteId })
@@ -274,11 +288,13 @@ export class CommandPush {
         authSummary = deployed.authSummary;
         if (deployed.deployState === 'completed') {
           completedLine = `Cloud code deploy ${deployed.deployId} completed: ${renderCloudDeployChanges(deployed.changes)}`;
-          versionLines = renderTaskVersions(deployed);
+          versionLines = [...renderPublishedWorkflows(deployed.publishedWorkflows), ...renderTaskVersions(deployed)];
         }
         containerWarnings = deployed.containerWarnings ?? [];
         triggerSummary = deployed.triggerSummary ?? [];
+        workflowTriggerSummary = deployed.workflowTriggerSummary ?? [];
         sharedLambdas = deployed.sharedLambdas ?? [];
+        containerPools = deployed.containerPools ?? [];
         customPaths = deployed.customPaths ?? [];
       });
       if (completedLine !== undefined) {
@@ -296,9 +312,10 @@ export class CommandPush {
           this.presenter.presentStepInfo(renderedSummary);
         }
       }
-      const renderedTriggers = renderTriggerSummary(triggerSummary);
-      if (renderedTriggers.length > 0) {
-        this.presenter.presentStepInfo(renderedTriggers);
+      for (const rendered of [renderTriggerSummary(triggerSummary), renderWorkflowTriggerSummary(workflowTriggerSummary)]) {
+        if (rendered.length > 0) {
+          this.presenter.presentStepInfo(rendered);
+        }
       }
       const renderedCustomPaths = renderCustomPaths(customPaths);
       if (renderedCustomPaths.length > 0) {
@@ -307,6 +324,10 @@ export class CommandPush {
       const renderedSharedLambdas = renderSharedLambdas(sharedLambdas);
       if (renderedSharedLambdas.length > 0) {
         this.presenter.presentStepInfo(renderedSharedLambdas);
+      }
+      const renderedContainerPools = renderContainerPools(containerPools);
+      if (renderedContainerPools.length > 0) {
+        this.presenter.presentStepInfo(renderedContainerPools);
       }
       for (const warning of warnings) {
         this.presenter.presentStepWarning(warning);

@@ -28,6 +28,18 @@ function printed(env: SiteEnvironment): string {
   return lines.join('\n').replace(/\u001b\[[0-9;]*m/g, '');
 }
 
+describe('EnvPresenterV1 presentList users', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('names connectors and user pools as the push does', () => {
+    const env = environment('APPLIED');
+    const out = printed({ ...env, entries: [{ ...env.entries[0]!, usedBy: ['connector:stripe', 'connector:stripe-refund-payment@1', 'get-rates', 'user-pool:customers'] }] });
+    expect(out).toContain('connector stripe, connector stripe-refund-payment@1, get-rates, user pool customers');
+  });
+});
+
 describe('EnvPresenterV1 presentList propagation state', () => {
   afterEach(() => {
     vi.restoreAllMocks();

@@ -7,10 +7,11 @@ const MAX_READS_SHOWN = 20;
  * The warning the push prints, before its deploy is triggered, for tasks that
  * read configuration they do not declare: one row per read, then what the
  * developer does about it and which tasks keep the whole site's configuration
- * meanwhile. The rows keep the order of the findings, by task, file and line.
- * A task that shares a Lambda never keeps
- * them, so its reads are a block of their own with another ending. Nothing
- * when there are none.
+ * meanwhile. A step of a workflow never receives it, so the tasks that a
+ * workflow runs are named again. The rows keep the order of the findings, by
+ * task, file and line. A job and a task that shares a Lambda never keep the
+ * whole site's configuration, so the reads of each are a block of their own
+ * with another ending. Nothing when there are none.
  *
  * ```text
  * 2 reads of configuration that the reading task does not declare:
@@ -19,21 +20,35 @@ const MAX_READS_SHOWN = 20;
  *   Declare each entry in the task's environment member and read it with this.env.<NAME>.
  *   Until you do, these tasks keep receiving every variable and secret of the site: get-plan, sync-rates.
  *   A later Walde release stops that, and these reads will then find no value.
+ *   As a step of a workflow, these tasks receive only what they declare, so their reads find no value there once this push is deployed: sync-rates.
  * ```
  */
 export function renderUndeclaredReads(reads: readonly UndeclaredEnvironmentRead[]): string {
-  const dedicated = reads.filter((read) => !read.sharedRuntime);
+  const dedicated = reads.filter((read) => !read.sharedRuntime && !read.runsAsJob);
+  const jobs = reads.filter((read) => read.runsAsJob);
   const shared = reads.filter((read) => read.sharedRuntime);
-  const taskNames = [...new Set(dedicated.map((read) => read.taskName))];
+  const taskNames = namesOf(dedicated);
+  const stepNames = namesOf(dedicated.filter((read) => read.runByWorkflow));
   return [
     ...renderBlock(dedicated, 'the reading task does not declare', [
-      `  Until you do, these tasks keep receiving every variable and secret of the site: ${taskNames.join(', ')}.`,
+      `  Until you do, these tasks keep receiving every variable and secret of the site: ${taskNames}.`,
       '  A later Walde release stops that, and these reads will then find no value.',
+      ...(stepNames === ''
+        ? []
+        : [`  As a step of a workflow, these tasks receive only what they declare, so their reads find no value there once this push is deployed: ${stepNames}.`]),
+    ]),
+    ...renderBlock(jobs, 'the reading job does not declare', [
+      '  The container of a job receives only what the job declares, whatever starts it, so these reads find no value once this push is deployed.',
     ]),
     ...renderBlock(shared, 'a task in a shared Lambda does not declare', [
       '  These reads find no value once this push is deployed, unless another task of the same Lambda declares the entry.',
     ]),
   ].join('\n');
+}
+
+/** The tasks of the reads, each once. */
+function namesOf(reads: readonly UndeclaredEnvironmentRead[]): string {
+  return [...new Set(reads.map((read) => read.taskName))].join(', ');
 }
 
 function renderBlock(reads: readonly UndeclaredEnvironmentRead[], subject: string, ending: readonly string[]): string[] {

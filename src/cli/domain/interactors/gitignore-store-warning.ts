@@ -4,7 +4,7 @@
  * and nothing of it belongs in a repository.
  */
 export const LOCAL_STORE_GITIGNORE_WARNING =
-  "dev/cloud/.walde/ is not ignored by git; add '.walde/' to .gitignore so local store and user pool data is never committed.";
+  "dev/cloud/.walde/ is not ignored by git; add '.walde/' to .gitignore so local stores, user pools and cases are never committed.";
 
 /** The two lines a `.gitignore` may carry for the local store data to be ignored. */
 const IGNORING_LINES: readonly string[] = ['.walde/', 'dev/cloud/.walde/'];

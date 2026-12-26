@@ -4,12 +4,9 @@ import type { ProjectChange, ProjectChangesPage, StageDeployment, StageDeploymen
 import {
   DeployPresenterV1,
   formatDeployChanges,
-  formatDeployDuration,
   formatDeployRestorePreview,
   formatDeployStageDeployments,
   formatDeployStatus,
-  formatDeployStatusTime,
-  formatDeployTableTime,
 } from '@/cli/infra/presenters/deploy-presenter-v1';
 import type { IPromptComponent } from '@/cli/domain/ports/presenters/components/i-prompt-component';
 
@@ -263,15 +260,5 @@ describe('walde deploy status', () => {
       'UI           not published',
       'Cloud code   none',
     ].join('\n'));
-  });
-});
-
-describe('times', () => {
-  it('formats table and status times, and durations', () => {
-    expect(formatDeployTableTime('2026-12-16T10:32:41Z', 'UTC')).toBe('16 Dec 10:32');
-    expect(formatDeployTableTime('2026-12-16T10:32:41Z', 'Europe/Rome')).toBe('16 Dec 11:32');
-    expect(formatDeployStatusTime('2026-12-17T11:21:06Z', 'UTC')).toBe('17 Dec 2026, 11:21');
-    expect(formatDeployDuration('2026-12-17T11:20:02Z', '2026-12-17T11:20:50Z')).toBe('48 s');
-    expect(formatDeployDuration('2026-12-17T11:20:02Z', '2026-12-17T11:22:07Z')).toBe('2 min 5 s');
   });
 });

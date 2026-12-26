@@ -10,6 +10,7 @@ describe('walde cloud error registration', () => {
       api: { push: deps } as never,
       deploy: deps as never,
       error: { ...deps, presenter: { presentTaskError: vi.fn(), presentNotFound: vi.fn(), presentError: vi.fn() } } as never,
+      version: deps as never,
     });
 
     const error = group.commands.find((command) => command.name() === 'error');

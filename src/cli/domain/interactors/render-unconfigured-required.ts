@@ -3,8 +3,11 @@ import type { UnconfiguredRequiredEntry } from '@walde.ai/sdk';
 /** How many users of one entry the warning names before it counts the rest. */
 const MAX_USERS_SHOWN = 5;
 
-/** A user of an entry as the warning names it: a task by its name, a pool's provider credential as `user pool <name>`. */
-function userLabel(usedBy: string): string {
+/** A user of an entry as the push and `walde env list` name it: a task by its name, a connector as `connector <name>`, a pool's provider credential as `user pool <name>`. */
+export function userLabel(usedBy: string): string {
+  if (usedBy.startsWith('connector:')) {
+    return `connector ${usedBy.slice('connector:'.length)}`;
+  }
   return usedBy.startsWith('user-pool:') ? `user pool ${usedBy.slice('user-pool:'.length)}` : usedBy;
 }
 

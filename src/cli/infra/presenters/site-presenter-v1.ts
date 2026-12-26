@@ -164,7 +164,7 @@ export class SitePresenterV1 implements ISitePresenter {
   }
 
   public async requestDeleteConfirmation(siteId: string): Promise<boolean> {
-    return this.prompt.confirm(`Are you sure you want to delete site ${siteId}? This cannot be undone.`, false, { skipFlag: '--confirm' });
+    return this.prompt.confirm(`Are you sure you want to delete site ${siteId} with all its cases, their runs, comments and files? This cannot be undone.`, false, { skipFlag: '--confirm' });
   }
 
   public presentDeletionRequested(siteId: string): void {

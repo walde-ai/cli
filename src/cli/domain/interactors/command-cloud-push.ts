@@ -12,16 +12,19 @@ import {
   renderCloudDeployChanges,
   type CloudApiAuthSummary,
   type CloudApiCustomPath,
+  type CloudContainerPoolGroup,
   type CloudDeployTriggerSummaryRow,
+  type CloudDeployWorkflowTriggerSummaryRow,
   type CloudSharedLambda,
   type UnconfiguredRequiredEntry,
 } from '@walde.ai/sdk';
 import { ResolveTarget } from './resolve-target';
 import { renderCustomPaths } from './render-custom-paths';
+import { renderContainerPools } from './render-container-pools';
 import { renderContainerWarning } from './render-container-warning';
 import { renderSharedLambdas } from './render-shared-lambdas';
-import { renderTaskVersions } from './render-task-versions';
-import { renderTriggerSummary } from './render-trigger-summary';
+import { renderPublishedWorkflows, renderTaskVersions } from './render-task-versions';
+import { renderTriggerSummary, renderWorkflowTriggerSummary } from './render-trigger-summary';
 import { renderUndeclaredReads } from './render-undeclared-reads';
 import { renderNewRequired, renderUnconfiguredRequired } from './render-unconfigured-required';
 import { IPushPresenter } from '@/cli/domain/ports/presenters/i-push-presenter';
@@ -164,6 +167,10 @@ export class CommandCloudPush {
         if (synced.isErr()) {
           throw synced.unwrapErr();
         }
+        const syncedCategories = await MakeWaldeWorkspace().caseCategories({ path: input.rootPath }).sync().resolve();
+        if (syncedCategories.isErr()) {
+          throw syncedCategories.unwrapErr();
+        }
       });
       await this.runStep('Syncing feed registries...', async () => {
         const synced = await MakeWaldeWorkspace().feeds({ path: input.rootPath }).sync().resolve();
@@ -191,7 +198,9 @@ export class CommandCloudPush {
     let versionLines: readonly string[] = [];
     let containerWarnings: readonly string[] = [];
     let triggerSummary: readonly CloudDeployTriggerSummaryRow[] = [];
+    let workflowTriggerSummary: readonly CloudDeployWorkflowTriggerSummaryRow[] = [];
     let sharedLambdas: readonly CloudSharedLambda[] = [];
+    let containerPools: readonly CloudContainerPoolGroup[] = [];
     let customPaths: readonly CloudApiCustomPath[] = [];
     await this.runStep(input.stepLabel, async () => {
       const result = await walde
@@ -218,11 +227,13 @@ export class CommandCloudPush {
       authSummary = deployed.authSummary;
       if (deployed.deployState === 'completed') {
         completedLine = `Cloud code deploy ${deployed.deployId} completed: ${renderCloudDeployChanges(deployed.changes)}`;
-        versionLines = renderTaskVersions(deployed);
+        versionLines = [...renderPublishedWorkflows(deployed.publishedWorkflows), ...renderTaskVersions(deployed)];
       }
       containerWarnings = deployed.containerWarnings ?? [];
       triggerSummary = deployed.triggerSummary ?? [];
+      workflowTriggerSummary = deployed.workflowTriggerSummary ?? [];
       sharedLambdas = deployed.sharedLambdas ?? [];
+      containerPools = deployed.containerPools ?? [];
       customPaths = deployed.customPaths ?? [];
     });
     if (completedLine !== undefined) {
@@ -241,9 +252,10 @@ export class CommandCloudPush {
         this.presenter.presentStepInfo(renderedSummary);
       }
     }
-    const renderedTriggers = renderTriggerSummary(triggerSummary);
-    if (renderedTriggers.length > 0) {
-      this.presenter.presentStepInfo(renderedTriggers);
+    for (const rendered of [renderTriggerSummary(triggerSummary), renderWorkflowTriggerSummary(workflowTriggerSummary)]) {
+      if (rendered.length > 0) {
+        this.presenter.presentStepInfo(rendered);
+      }
     }
     const renderedCustomPaths = renderCustomPaths(customPaths);
     if (renderedCustomPaths.length > 0) {
@@ -252,6 +264,10 @@ export class CommandCloudPush {
     const renderedSharedLambdas = renderSharedLambdas(sharedLambdas);
     if (renderedSharedLambdas.length > 0) {
       this.presenter.presentStepInfo(renderedSharedLambdas);
+    }
+    const renderedContainerPools = renderContainerPools(containerPools);
+    if (renderedContainerPools.length > 0) {
+      this.presenter.presentStepInfo(renderedContainerPools);
     }
 
     for (const warning of warnings) {

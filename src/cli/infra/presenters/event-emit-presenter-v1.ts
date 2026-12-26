@@ -1,5 +1,6 @@
 import type { LocalEventDelivery } from '@walde.ai/sdk';
 
+import { printableText } from '@/cli/domain/utils/terminal-text';
 import type { EventEmitDocument, IEventEmitPresenter } from '@/cli/domain/ports/presenters/i-event-emit-presenter';
 
 /** One delivery as a line states it, as the dev server's own log does. */
@@ -34,6 +35,9 @@ export class EventEmitPresenterV1 implements IEventEmitPresenter {
     console.log(`Published ${document.name} (event ${document.eventId}) to ${document.delivered.length} ${document.delivered.length === 1 ? 'task' : 'tasks'}`);
     for (const delivery of document.delivered) {
       console.log(`  ${delivery.task}/${delivery.triggerId}  ${describeDelivery(delivery)}`);
+    }
+    for (const { workflow, caseReference } of document.started ?? []) {
+      console.log(`Started ${printableText(workflow)} on case #${caseReference}`);
     }
     process.exitCode = 0;
   }

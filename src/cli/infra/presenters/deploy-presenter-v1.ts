@@ -17,10 +17,9 @@ import type {
   IDeployPresenter,
 } from '@/cli/domain/ports/presenters/i-deploy-presenter';
 import type { IPromptComponent } from '@/cli/domain/ports/presenters/components/i-prompt-component';
+import { formatDuration, formatFullTime, formatTableTime } from '@/cli/domain/utils/terminal-time';
 
 import { CliTheme } from './cli-theme';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** The width of the COMMIT column. */
 const COMMIT_WIDTH = 10;
@@ -54,49 +53,6 @@ export interface DeployFormatOptions {
   readonly timeZone?: string;
 }
 
-interface ClockParts {
-  readonly year: number;
-  readonly month: number;
-  readonly day: number;
-  readonly hour: string;
-  readonly minute: string;
-}
-
-function clockParts(iso: string, timeZone: string | undefined): ClockParts | null {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    ...(timeZone !== undefined ? { timeZone } : {}),
-  }).formatToParts(date);
-  const part = (type: string): string => parts.find((candidate) => candidate.type === type)?.value ?? '';
-  return { year: Number(part('year')), month: Number(part('month')), day: Number(part('day')), hour: part('hour'), minute: part('minute') };
-}
-
-/** `16 Dec 10:32` in the machine's local time: the times of the tables. */
-export function formatDeployTableTime(iso: string, timeZone?: string): string {
-  const parts = clockParts(iso, timeZone);
-  return parts === null ? iso : `${parts.day} ${MONTHS[parts.month - 1]} ${parts.hour}:${parts.minute}`;
-}
-
-/** `17 Dec 2026, 11:21` in the machine's local time: the times of `walde deploy status`. */
-export function formatDeployStatusTime(iso: string, timeZone?: string): string {
-  const parts = clockParts(iso, timeZone);
-  return parts === null ? iso : `${parts.day} ${MONTHS[parts.month - 1]} ${parts.year}, ${parts.hour}:${parts.minute}`;
-}
-
-/** `48 s` under a minute and `1 min 4 s` from a minute on, as `walde cloud deploy` prints durations. */
-export function formatDeployDuration(fromIso: string, toIso: string): string | undefined {
-  const elapsedMs = Date.parse(toIso) - Date.parse(fromIso);
-  if (!Number.isFinite(elapsedMs)) {
-    return undefined;
-  }
-  const seconds = Math.max(0, Math.round(elapsedMs / 1000));
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
-}
-
 /** The 7-character short id of a change. */
 export function shortChangeId(changeId: string): string {
   return changeId.slice(0, 7);
@@ -121,11 +77,11 @@ function changeCell(deployment: ChangeDeployment | undefined, options: DeployFor
     case 'in-progress':
       return { text: 'in progress' };
     case 'completed': {
-      const time = formatDeployTableTime(deployment.deployedAt, options.timeZone);
+      const time = formatTableTime(deployment.deployedAt, options.timeZone);
       return deployment.live ? { text: `${time} *`, paint: paint.accent } : { text: time };
     }
     case 'failed':
-      return { text: `${formatDeployTableTime(deployment.requestedAt, options.timeZone)} ✗`, paint: paint.error };
+      return { text: `${formatTableTime(deployment.requestedAt, options.timeZone)} ✗`, paint: paint.error };
   }
 }
 
@@ -198,9 +154,9 @@ export function formatDeployStageDeployments(
     + cell('REQUESTED', REQUESTED_WIDTH) + cell('DURATION', DURATION_WIDTH) + 'TRIGGER');
   for (const deployment of page.deployments) {
     const state = deploymentStateCell(deployment, liveDeploymentId, paint);
-    const duration = deployment.state === 'in-progress' ? '' : formatDeployDuration(deployment.requestedAt, deployment.finishedAt) ?? '';
+    const duration = deployment.state === 'in-progress' ? '' : formatDuration(deployment.requestedAt, deployment.finishedAt) ?? '';
     lines.push(cell(shortChangeId(deployment.changeId), COMMIT_WIDTH) + cell(cutMessage(deployment.title), MESSAGE_WIDTH)
-      + cell(state.text, STATE_WIDTH, state.paint) + cell(formatDeployTableTime(deployment.requestedAt, options.timeZone), REQUESTED_WIDTH)
+      + cell(state.text, STATE_WIDTH, state.paint) + cell(formatTableTime(deployment.requestedAt, options.timeZone), REQUESTED_WIDTH)
       + cell(duration, DURATION_WIDTH) + deployment.trigger);
   }
   lines.push('', legend(paint, `: walde deploy status <commit> --target ${stageName}`));
@@ -257,11 +213,11 @@ export function formatDeployStatusLines(
   const lines = [field('Commit', `${shortChangeId(deployment.changeId)} ${deployment.title}`.trimEnd())];
   switch (deployment.state) {
     case 'in-progress':
-      lines.push(field('In progress', `since ${formatDeployStatusTime(deployment.requestedAt, options.timeZone)} · ${deployment.trigger}`));
+      lines.push(field('In progress', `since ${formatFullTime(deployment.requestedAt, options.timeZone)} · ${deployment.trigger}`));
       break;
     case 'completed': {
-      const duration = formatDeployDuration(deployment.requestedAt, deployment.finishedAt);
-      lines.push(field('Deployed', [formatDeployStatusTime(deployment.finishedAt, options.timeZone), duration, deployment.trigger].filter((part) => part !== undefined).join(' · ')));
+      const duration = formatDuration(deployment.requestedAt, deployment.finishedAt);
+      lines.push(field('Deployed', [formatFullTime(deployment.finishedAt, options.timeZone), duration, deployment.trigger].filter((part) => part !== undefined).join(' · ')));
       lines.push(field('UI', uiLabel(deployment.ui)));
       lines.push(field('Cloud code', cloudCode ?? 'none'));
       const warning = renderUnconfiguredRequired(unconfiguredRequired, siteHint(deployment.siteId));
@@ -272,8 +228,8 @@ export function formatDeployStatusLines(
       break;
     }
     case 'failed': {
-      const duration = formatDeployDuration(deployment.requestedAt, deployment.finishedAt);
-      lines.push(field('Failed', [formatDeployStatusTime(deployment.finishedAt, options.timeZone), duration, deployment.trigger].filter((part) => part !== undefined).join(' · ')));
+      const duration = formatDuration(deployment.requestedAt, deployment.finishedAt);
+      lines.push(field('Failed', [formatFullTime(deployment.finishedAt, options.timeZone), duration, deployment.trigger].filter((part) => part !== undefined).join(' · ')));
       lines.push(field('Reason', `${deployment.reason}: ${deployment.message}`));
       break;
     }
@@ -335,7 +291,7 @@ export class DeployPresenterV1 implements IDeployPresenter {
   }
 
   presentDeployCompleted(deployment: StageDeploymentCompleted, unconfiguredRequired: readonly UnconfiguredRequiredEntry[] = []): void {
-    const duration = formatDeployDuration(deployment.requestedAt, deployment.finishedAt);
+    const duration = formatDuration(deployment.requestedAt, deployment.finishedAt);
     this.line(`${CliTheme.accent('completed')}${duration !== undefined ? ` in ${duration}` : ''}`);
     const warning = renderUnconfiguredRequired(unconfiguredRequired, siteHint(deployment.siteId));
     if (warning.length > 0) {
@@ -344,7 +300,7 @@ export class DeployPresenterV1 implements IDeployPresenter {
   }
 
   presentDeployFailed(stageName: string, deploymentId: string, deployment: StageDeploymentFailed | null, message: string): void {
-    const duration = deployment === null ? undefined : formatDeployDuration(deployment.requestedAt, deployment.finishedAt);
+    const duration = deployment === null ? undefined : formatDuration(deployment.requestedAt, deployment.finishedAt);
     this.line(`${CliTheme.error('failed')}${duration !== undefined ? ` after ${duration}` : ''}`);
     this.line(`  ${deployment === null ? message : `${deployment.reason}: ${deployment.message}`}`);
     this.line(`  Read it again with: walde deploy status ${deploymentId} --target ${stageName}`);

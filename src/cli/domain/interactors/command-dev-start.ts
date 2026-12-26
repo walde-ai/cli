@@ -95,6 +95,7 @@ export class CommandDevStart {
 
     const syncedPools = await this.syncUserPoolRegistries(workspaceRoot);
     await this.syncFilesRegistries(workspaceRoot);
+    await this.syncCaseCategoriesRegistry(workspaceRoot);
     const syncedFeeds = await this.syncFeedsRegistries(workspaceRoot);
 
     await this.runInitialCloudCheck(workspaceRoot, devCloudDirectory);
@@ -166,6 +167,14 @@ export class CommandDevStart {
   /** Keep the registries `walde.files('<name>')` is typed from in step with dev/cloud/src/files. */
   private async syncFilesRegistries(workspaceRoot: string): Promise<void> {
     const result = await MakeWaldeWorkspace().fileStores({ path: workspaceRoot }).sync().resolve();
+    if (result.isErr()) {
+      throw new UserError(result.unwrapErr().message);
+    }
+  }
+
+  /** Keep the registry that `this.context.case.setCategory` is typed from in step with dev/cloud/src/cases. */
+  private async syncCaseCategoriesRegistry(workspaceRoot: string): Promise<void> {
+    const result = await MakeWaldeWorkspace().caseCategories({ path: workspaceRoot }).sync().resolve();
     if (result.isErr()) {
       throw new UserError(result.unwrapErr().message);
     }

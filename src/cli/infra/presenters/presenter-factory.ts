@@ -1,5 +1,9 @@
+import type { IWorkflowPresenter } from '@/cli/domain/ports/presenters/i-workflow-presenter';
+import { WorkflowPresenterV1 } from './workflow-presenter-v1';
 import type { IFilesPresenter } from '@/cli/domain/ports/presenters/i-files-presenter';
 import { FilesPresenterV1 } from './files-presenter-v1';
+import type { ICasePresenter } from '@/cli/domain/ports/presenters/i-case-presenter';
+import { CasePresenterV1 } from './case-presenter-v1';
 import type { IFeedPresenter } from '@/cli/domain/ports/presenters/i-feed-presenter';
 import { FeedPresenterV1 } from './feed-presenter-v1';
 import { IAuthPresenter } from '@/cli/domain/ports/presenters/i-auth-presenter';
@@ -41,6 +45,8 @@ import { CloudErrorPresenterV1 } from './cloud-error-presenter-v1';
 import { ICloudErrorPresenter } from '@/cli/domain/ports/presenters/i-cloud-error-presenter';
 import { EnvPresenterV1 } from './env-presenter-v1';
 import { CloudDeployPresenterV1 } from './cloud-deploy-presenter-v1';
+import type { ICloudVersionPresenter } from '@/cli/domain/ports/presenters/i-cloud-version-presenter';
+import { CloudVersionPresenterV1 } from './cloud-version-presenter-v1';
 import { DeployPresenterV1 } from './deploy-presenter-v1';
 import { BillingPresenterV1 } from './billing-presenter-v1';
 import type { IBillingPresenter } from '@/cli/domain/ports/presenters/i-billing-presenter';
@@ -50,6 +56,7 @@ import { FrontendManifestPresenterV1 } from './frontend-manifest-presenter-v1';
 import { FrontendContentPresenterV1 } from './frontend-content-presenter-v1';
 import { DefaultSpinnerComponent } from './components/default-spinner-component';
 import { DefaultPromptComponent } from './components/default-prompt-component';
+import { ProcessTerminalComponent } from './components/process-terminal-component';
 import { DefaultProgressComponent } from './components/default-progress-component';
 import { DefaultPresenterConfig } from './default-presenter-config';
 import { GitHubPresenterV1 } from './github-presenter-v1';
@@ -176,6 +183,21 @@ export class PresenterFactory {
     const config = DefaultPresenterConfig;
 
     return new FormatPresenterV1(spinner, prompt, config);
+  }
+
+  public static createCasePresenter(): ICasePresenter {
+    return new CasePresenterV1({ terminal: new ProcessTerminalComponent(), prompt: new DefaultPromptComponent() });
+  }
+
+  public static createCloudVersionPresenter(): ICloudVersionPresenter {
+    return new CloudVersionPresenterV1({ terminal: new ProcessTerminalComponent(), prompt: new DefaultPromptComponent() });
+  }
+
+  /**
+   * Create workflow presenter
+   */
+  public static createWorkflowPresenter(): IWorkflowPresenter {
+    return new WorkflowPresenterV1();
   }
 
   /**

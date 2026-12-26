@@ -1,5 +1,6 @@
 import type { FeedCommandGroupDependencies } from '@/cli/infra/commands/feed/index';
 import type { FilesCommandGroupDependencies } from '@/cli/infra/commands/files/index';
+import type { CaseCommandGroupDependencies } from '@/cli/infra/commands/case/index';
 import type { PresetCommandGroupDependencies } from '@/cli/infra/commands/preset/index';
 import { createPresetSiteResolver } from '@/cli/domain/interactors/preset-redirect';
 import { DependencyFactory } from './dependency-factory';
@@ -20,11 +21,13 @@ import { BriefCommandGroupDependencies } from '@/cli/infra/commands/brief/index'
 import { KbCommandGroupDependencies } from '@/cli/infra/commands/kb/index';
 import { FormatCommandGroupDependencies } from '@/cli/infra/commands/format/index';
 import { ApiCommandGroupDependencies } from '@/cli/infra/commands/api/index';
+import { AgentCommandGroupDependencies } from '@/cli/infra/commands/agent/index';
 import { SkillCommandGroupDependencies } from '@/cli/infra/commands/skill/index';
 import { ToolCommandGroupDependencies } from '@/cli/infra/commands/tool/index';
 import { TaskCommandGroupDependencies } from '@/cli/infra/commands/task/index';
 import { EventCommandGroupDependencies } from '@/cli/infra/commands/event/index';
 import { StoreCommandGroupDependencies } from '@/cli/infra/commands/store/index';
+import { WorkflowCommandGroupDependencies } from '@/cli/infra/commands/workflow/index';
 import type { ChartCommandDependencies } from '@/cli/infra/commands/chart/index';
 import type { LedgerCommandDependencies } from '@/cli/infra/commands/ledger/index';
 import { UserPoolCommandGroupDependencies } from '@/cli/infra/commands/user-pool/index';
@@ -348,6 +351,14 @@ export class ProductionDependencyFactory implements DependencyFactory {
     };
   }
 
+  createAgentCommandGroupDependencies(): AgentCommandGroupDependencies {
+    return {
+      create: {},
+      profile: { create: {} },
+      check: {},
+    };
+  }
+
   createSkillCommandGroupDependencies(): SkillCommandGroupDependencies {
     return {
       create: {},
@@ -382,6 +393,29 @@ export class ProductionDependencyFactory implements DependencyFactory {
       configLoader: ConfigLoaderFactory.Create(),
       presenter: PresenterFactory.createFilesPresenter(),
       projectRepository: this.createProjectRepository(),
+    };
+  }
+
+  createWorkflowCommandGroupDependencies(): WorkflowCommandGroupDependencies {
+    return {
+      start: {
+        credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
+        presenter: PresenterFactory.createWorkflowPresenter(),
+        projectRepository: this.createProjectRepository(),
+        clock: new SystemWaitClock(),
+      },
+      local: { presenter: PresenterFactory.createWorkflowPresenter(), clock: new SystemWaitClock() },
+    };
+  }
+
+  createCaseCommandGroupDependencies(): CaseCommandGroupDependencies {
+    return {
+      credentialsProvider: this.createCredentialsRepo(),
+      configLoader: ConfigLoaderFactory.Create(),
+      presenter: PresenterFactory.createCasePresenter(),
+      projectRepository: this.createProjectRepository(),
+      clock: new SystemWaitClock(),
     };
   }
 
@@ -521,6 +555,12 @@ export class ProductionDependencyFactory implements DependencyFactory {
         configLoader: ConfigLoaderFactory.Create(),
         presenter: PresenterFactory.createCloudErrorPresenter(),
         projectRepository: this.createProjectRepository(),
+      },
+      version: {
+        credentialsProvider: pushDeps.credentialsProvider,
+        configLoader: pushDeps.configLoader,
+        presenter: PresenterFactory.createCloudVersionPresenter(),
+        projectRepository: pushDeps.projectRepository,
       },
     };
   }
