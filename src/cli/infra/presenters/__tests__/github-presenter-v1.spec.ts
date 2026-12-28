@@ -21,7 +21,7 @@ import type { IPromptComponent } from '@/cli/domain/ports/presenters/components/
 
 const INSTALL_URL = 'https://github.com/apps/walde/installations/new?state=eyJ0bnQiOi';
 const AUTHORIZE_URL = 'https://github.com/login/oauth/authorize?client_id=Iv23li&state=eyJ0bnQiOi';
-const REPO = 'alessandro-maggio/bonanno-rappresentanze';
+const REPO = 'alessandro-maggio/borvano-confezionature';
 const REPO_URL = `https://github.com/${REPO}`;
 
 const SYNCED: GitHubConnection = {
@@ -67,7 +67,7 @@ afterEach(() => {
 describe('walde github connect', () => {
   it('prints the browser step, the wait, and the steps of a connect, each step closing its own line', () => {
     const { presenter: p, out } = presenter();
-    p.presentProject('Bonanno Rappresentanze');
+    p.presentProject('Borvano Confezionature');
     p.presentInstallUrl(INSTALL_URL);
     p.presentWaiting();
     p.presentInstalled('alessandro-maggio');
@@ -77,7 +77,7 @@ describe('walde github connect', () => {
     p.presentSyncWait({ kind: 'settled', connection: SYNCED }, null);
     p.presentConnected(REPO_URL);
     expect(out()).toBe([
-      'Project: Bonanno Rappresentanze',
+      'Project: Borvano Confezionature',
       'Install the Walde GitHub App in your browser:',
       `  ${INSTALL_URL}`,
       'Waiting for GitHub… installed on alessandro-maggio',
@@ -93,7 +93,7 @@ describe('walde github connect', () => {
     const { presenter: p, prompt } = presenter();
     await p.askAccount(['alessandro-maggio']);
     await p.askRepositoryKind();
-    await p.askName('bonanno-rappresentanze');
+    await p.askName('borvano-confezionature');
     prompt.select.mockResolvedValueOnce('private');
     await p.askVisibility();
     await p.askBranch('walde');
@@ -101,7 +101,7 @@ describe('walde github connect', () => {
     expect(labels).toEqual(['? Account     ', '? Repository  ', '? Visibility  ', '? Name        ', '? Branch      ']);
     expect(prompt.select.mock.calls[1]?.[1]).toEqual([{ name: 'New', value: 'new' }, { name: 'Existing', value: 'existing' }]);
     expect(prompt.select.mock.calls[2]?.[1]).toEqual([{ name: 'Private', value: 'private' }, { name: 'Public', value: 'public' }]);
-    expect(prompt.text.mock.calls[0]?.[1]).toMatchObject({ default: 'bonanno-rappresentanze' });
+    expect(prompt.text.mock.calls[0]?.[1]).toMatchObject({ default: 'borvano-confezionature' });
     expect(prompt.text.mock.calls[1]?.[1]).toMatchObject({ default: 'walde' });
   });
 
@@ -138,14 +138,14 @@ describe('walde github connect', () => {
   });
 
   it('words every refusal of the spec', () => {
-    expect(formatGitHubFailure({ kind: 'branch-exists', branch: 'website', fullName: 'bonanno/site' }))
-      .toBe('the branch website already exists in bonanno/site. Choose a new branch.');
+    expect(formatGitHubFailure({ kind: 'branch-exists', branch: 'website', fullName: 'borvano/site' }))
+      .toBe('the branch website already exists in borvano/site. Choose a new branch.');
     expect(formatGitHubFailure({ kind: 'repository-exists', fullName: REPO }))
       .toBe(`${REPO} already exists. Choose another name or use --repo.`);
-    expect(formatGitHubFailure({ kind: 'no-access', fullName: 'bonanno/private-thing', settingsUrl: 'https://github.com/settings/installations/58120394' }))
-      .toBe('the Walde GitHub App cannot reach bonanno/private-thing. Give it access: https://github.com/settings/installations/58120394');
-    expect(formatGitHubFailure({ kind: 'already-connected', projectName: 'Bonanno Rappresentanze', fullName: REPO }))
-      .toBe(`Bonanno Rappresentanze is already connected to ${REPO}. Run walde github disconnect first.`);
+    expect(formatGitHubFailure({ kind: 'no-access', fullName: 'borvano/private-thing', settingsUrl: 'https://github.com/settings/installations/58120394' }))
+      .toBe('the Walde GitHub App cannot reach borvano/private-thing. Give it access: https://github.com/settings/installations/58120394');
+    expect(formatGitHubFailure({ kind: 'already-connected', projectName: 'Borvano Confezionature', fullName: REPO }))
+      .toBe(`Borvano Confezionature is already connected to ${REPO}. Run walde github disconnect first.`);
     expect(formatGitHubFailure({ kind: 'no-terminal-prompts' }))
       .toBe('no terminal to answer the prompts. Pass --create <name> or --repo <owner/name>.');
     expect(formatGitHubFailure({ kind: 'no-terminal-install' }))
@@ -164,10 +164,10 @@ describe('walde github connect', () => {
     expect(process.exitCode).toBe(1);
 
     const second = presenter();
-    second.presenter.presentConnecting('bonanno/site');
-    second.presenter.presentFailure({ kind: 'branch-exists', branch: 'website', fullName: 'bonanno/site' });
-    expect(second.out()).toBe('Connecting bonanno/site… \n');
-    expect(second.err()).toBe('Error: the branch website already exists in bonanno/site. Choose a new branch.\n');
+    second.presenter.presentConnecting('borvano/site');
+    second.presenter.presentFailure({ kind: 'branch-exists', branch: 'website', fullName: 'borvano/site' });
+    expect(second.out()).toBe('Connecting borvano/site… \n');
+    expect(second.err()).toBe('Error: the branch website already exists in borvano/site. Choose a new branch.\n');
   });
 });
 
@@ -212,7 +212,7 @@ describe('walde github status', () => {
 
   it('prints --json on one line in the order of the spec, without the installation, and null when not connected', () => {
     expect(formatGitHubStatusJson({ ...SYNCED, lastSync: { ...SYNCED.lastSync!, changeId: '9f3c2a1e', at: '2026-12-18T10:42:07.000Z' } })).toBe(
-      '{"state":"synced","repository":{"fullName":"alessandro-maggio/bonanno-rappresentanze","url":"https://github.com/alessandro-maggio/bonanno-rappresentanze","private":true},"branch":"walde","lastSync":{"changeId":"9f3c2a1e","title":"Add pricing page hero","direction":"to-github","at":"2026-12-18T10:42:07.000Z"},"conflict":null}',
+      '{"state":"synced","repository":{"fullName":"alessandro-maggio/borvano-confezionature","url":"https://github.com/alessandro-maggio/borvano-confezionature","private":true},"branch":"walde","lastSync":{"changeId":"9f3c2a1e","title":"Add pricing page hero","direction":"to-github","at":"2026-12-18T10:42:07.000Z"},"conflict":null}',
     );
     expect(formatGitHubStatusJson(null)).toBe('null');
   });

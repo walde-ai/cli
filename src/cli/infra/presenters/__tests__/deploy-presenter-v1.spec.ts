@@ -52,8 +52,8 @@ function deployment(changeId: string, title: string, extra: Partial<StageDeploym
 
 describe('walde deploy list', () => {
   it('prints the change table with one column per stage, the legend and the paging line', () => {
-    expect(formatDeployChanges('Bonanno Rappresentanze', PAGE, UTC)).toBe([
-      'Project: Bonanno Rappresentanze',
+    expect(formatDeployChanges('Borvano Confezionature', PAGE, UTC)).toBe([
+      'Project: Borvano Confezionature',
       '',
       'COMMIT    MESSAGE                      STAGING          PROD',
       '9f3c2a1   Add pricing page hero        16 Dec 10:32 *   —',
@@ -101,8 +101,8 @@ describe('walde deploy list', () => {
       nextBefore: null,
     };
     const liveId = page.deployments[0]!.deploymentId;
-    expect(formatDeployStageDeployments('Bonanno Rappresentanze', 'prod', page, liveId, UTC)).toBe([
-      'Project: Bonanno Rappresentanze · prod',
+    expect(formatDeployStageDeployments('Borvano Confezionature', 'prod', page, liveId, UTC)).toBe([
+      'Project: Borvano Confezionature · prod',
       '',
       'COMMIT    MESSAGE                      STATE         REQUESTED      DURATION    TRIGGER',
       'c0d4e77   Blog index paginates by 12   completed *   17 Dec 11:20   1 min 4 s   restore',

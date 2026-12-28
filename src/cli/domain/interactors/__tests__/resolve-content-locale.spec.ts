@@ -21,7 +21,7 @@ function makeReader(result: { isErr: boolean; value?: Site; error?: string }): I
 }
 
 function makeSite(code: string | null): Site {
-  return new Site('site-1', 'Bonanno', SiteState.UPDATED, 'eu-central-1', none(), [], null, code === null ? none() : some(code as never));
+  return new Site('site-1', 'Borvano', SiteState.UPDATED, 'eu-central-1', none(), [], null, code === null ? none() : some(code as never));
 }
 
 describe('ResolveContentLocale', () => {

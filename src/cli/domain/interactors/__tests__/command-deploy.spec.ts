@@ -75,7 +75,7 @@ function install(fake: Fake) {
     deploy,
   }));
   const project = {
-    get: () => ({ resolve: async () => ok({ name: 'Bonanno', stages: [{ name: 'staging', siteId: 's1' }, { name: 'prod', siteId: 's2' }] }) }),
+    get: () => ({ resolve: async () => ok({ name: 'Borvano', stages: [{ name: 'staging', siteId: 's1' }, { name: 'prod', siteId: 's2' }] }) }),
     changes: () => ({ list: listChanges }),
     change: ({ changeId }: { changeId: string }) => ({
       get: () => ({ resolve: async () => { const found = fake.getChange(changeId); return found instanceof Error ? err(found) : ok(found); } }),
@@ -122,7 +122,7 @@ describe('walde deploy restore', () => {
   it('refuses a stage the project does not have', async () => {
     install(BASE_FAKE);
     await expect(new CommandDeployRestore(deps, presenter()).execute({ changeId: 'c0d4e77', target: 'dev' }))
-      .rejects.toThrow('Project Bonanno has no stage "dev". Its stages: staging, prod.');
+      .rejects.toThrow('Project Borvano has no stage "dev". Its stages: staging, prod.');
   });
 
   it('previews, asks for the stage name, deploys and reports completion', async () => {
@@ -203,7 +203,7 @@ describe('walde deploy list and status', () => {
     const view = presenter();
     await new CommandDeployList(deps, view).execute({});
     expect(listChanges).toHaveBeenCalledWith({ limit: 20 });
-    expect(view.presentChanges).toHaveBeenCalledWith('Bonanno', expect.objectContaining({ total: 3 }));
+    expect(view.presentChanges).toHaveBeenCalledWith('Borvano', expect.objectContaining({ total: 3 }));
     await new CommandDeployList(deps, view).execute({ json: true, limit: '5', before: 'abcd' });
     expect(listChanges).toHaveBeenLastCalledWith({ limit: 5, before: 'abcd' });
     expect(view.presentJson).toHaveBeenCalled();
@@ -213,10 +213,10 @@ describe('walde deploy list and status', () => {
     install(BASE_FAKE);
     const view = presenter();
     await new CommandDeployList(deps, view).execute({ target: 'prod' });
-    expect(view.presentStageDeployments).toHaveBeenCalledWith('Bonanno', 'prod', expect.anything(), deployment('77d1f05').deploymentId);
+    expect(view.presentStageDeployments).toHaveBeenCalledWith('Borvano', 'prod', expect.anything(), deployment('77d1f05').deploymentId);
     install({ ...BASE_FAKE, live: {} });
     await new CommandDeployList(deps, view).execute({ target: 'prod' });
-    expect(view.presentStageDeployments).toHaveBeenLastCalledWith('Bonanno', 'prod', expect.anything(), null);
+    expect(view.presentStageDeployments).toHaveBeenLastCalledWith('Borvano', 'prod', expect.anything(), null);
   });
 
   it('reads the live deployment of every stage, a change\'s cell on a stage, or a deployment id', async () => {

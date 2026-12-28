@@ -73,7 +73,7 @@ function harness(options: {
   };
   const site = vi.fn(({ id }: { id: string }) => ({
     get: () => ({
-      resolve: async () => (options.siteFound === false ? err(`Site '${id}' not found`) : ok({ id, name: 'Bonanno Rappresentanze' })),
+      resolve: async () => (options.siteFound === false ? err(`Site '${id}' not found`) : ok({ id, name: 'Borvano Confezionature' })),
     }),
     deploys: () => new SiteDeploysFuture({ cloudApiDeploysRepo: repo, siteId: id }),
     deploy: ({ deployId }: { deployId: string }) => new SiteDeployFuture({ cloudApiDeploysRepo: repo, siteId: id, deployId }),
@@ -115,17 +115,17 @@ describe('walde cloud deploy list', () => {
     const h = harness();
     await h.list.execute({});
     expect(h.repo.list).toHaveBeenCalledWith({ siteId: 'site-prod', limit: 10 });
-    expect(h.lists).toEqual([{ site: 'Bonanno Rappresentanze (prod)', deploys: [REFUSED, COMPLETED] }]);
+    expect(h.lists).toEqual([{ site: 'Borvano Confezionature (prod)', deploys: [REFUSED, COMPLETED] }]);
 
     await h.list.execute({ target: 'staging', limit: '1' });
     expect(h.repo.list).toHaveBeenLastCalledWith({ siteId: 'site-prod', limit: 1 });
-    expect(h.lists[1].site).toBe('Bonanno Rappresentanze (staging)');
+    expect(h.lists[1].site).toBe('Borvano Confezionature (staging)');
   });
 
   it('--site-id wins and needs no workspace', async () => {
     const h = harness({ workspace: false });
     await h.list.execute({ siteId: 'site-other' });
-    expect(h.lists[0].site).toBe('Bonanno Rappresentanze (site-other)');
+    expect(h.lists[0].site).toBe('Borvano Confezionature (site-other)');
     expect(h.repo.list).toHaveBeenCalledWith({ siteId: 'site-other', limit: 10 });
   });
 
@@ -156,7 +156,7 @@ describe('walde cloud deploy status', () => {
     const h = harness();
     await h.status.execute({});
     expect(h.repo.list).toHaveBeenCalledWith({ siteId: 'site-prod', limit: 1 });
-    expect(h.statuses).toEqual([{ site: 'Bonanno Rappresentanze (prod)', deploy: REFUSED }]);
+    expect(h.statuses).toEqual([{ site: 'Borvano Confezionature (prod)', deploy: REFUSED }]);
   });
 
   it('reads one deploy by its id, whatever its state', async () => {

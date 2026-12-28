@@ -49,7 +49,7 @@ function writeDocument(): string {
   const file = path.join(tempDir, 'catalogo.json');
   fs.writeFileSync(file, JSON.stringify({
     formatId: 'e27jr5keuf6eiwzxxe3hy',
-    key: 'catalogo/vb-electric/listino-1-2026',
+    key: 'catalogo/vq-electric/listino-1-2026',
     name: 'Listino 1/2026',
     fields: { title: 'Listino 1/2026' },
   }));
@@ -57,7 +57,7 @@ function writeDocument(): string {
 }
 
 function makeGroup() {
-  const setCustomContent = vi.fn(() => ({ resolve: async () => ok({ id: 'content-1', key: 'catalogo/vb-electric/listino-1-2026' }) }));
+  const setCustomContent = vi.fn(() => ({ resolve: async () => ok({ id: 'content-1', key: 'catalogo/vq-electric/listino-1-2026' }) }));
   const site = vi.fn(() => ({ setCustomContent, invalidateCache: () => ({ resolve: async () => ok({ invalidationId: 'invalidation-1' }) }) }));
   vi.mocked(MakeWaldeAdmin).mockReturnValue({ site } as unknown as WaldeAdmin);
   const getProject = vi.fn<IProjectRepository['get']>();
@@ -118,7 +118,7 @@ describe('walde content push-custom command wiring', () => {
 
     expect(presenter.showPublishingLocale).toHaveBeenCalledWith('it-it', 'flag');
     expect(setCustomContent).toHaveBeenCalledWith(expect.objectContaining({ formatId: 'e27jr5keuf6eiwzxxe3hy', locale: 'it-it' }));
-    expect(presenter.showPublished).toHaveBeenCalledWith('content-1', 'catalogo/vb-electric/listino-1-2026');
+    expect(presenter.showPublished).toHaveBeenCalledWith('content-1', 'catalogo/vq-electric/listino-1-2026');
   });
 
   it('refuses a code outside the catalogue before any network call, as publish does', async () => {

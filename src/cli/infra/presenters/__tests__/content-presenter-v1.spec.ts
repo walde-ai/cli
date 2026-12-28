@@ -68,7 +68,7 @@ describe('ContentPresenterV1 error exit code', () => {
   it('prints the error and marks the command failed, as the format presenter does', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    makePresenter().showError("Reference 'brand' points at content 'vb-electric', which does not exist");
+    makePresenter().showError("Reference 'brand' points at content 'vq-electric', which does not exist");
 
     expect(process.exitCode).toBe(1);
   });

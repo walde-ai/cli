@@ -68,7 +68,7 @@ export class ProjectPresenterV1 implements IProjectPresenter {
   // --- delete project ---
 
   public async requestDeleteConfirmation(projectId: string): Promise<boolean> {
-    return this.prompt.confirm(`Are you sure you want to delete project ${projectId}? This cannot be undone.`, false, { skipFlag: '--confirm' });
+    return this.prompt.confirm(`Are you sure you want to delete project ${projectId} with its change and deployment history? This cannot be undone.`, false, { skipFlag: '--confirm' });
   }
 
   public startProjectDeletion(projectId: string): void {

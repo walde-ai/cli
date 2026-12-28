@@ -19,7 +19,7 @@ export function createProjectDeleteCommand(deps: ProjectDeleteDependencies): Com
   const command = new Command('delete');
 
   command
-    .description('Delete a project and all its associated resources')
+    .description('Delete a project, its associated resources, and its change and deployment history')
     .argument('<project-id>', 'Project ID to delete')
     .option('--confirm', 'Skip the interactive confirmation prompt')
     .action(async (projectId: string, options: { confirm?: boolean }) => {

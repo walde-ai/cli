@@ -55,7 +55,7 @@ type CustomContentParams = { formatId: string; key: string; name: string; locale
 
 const VALID_DOCUMENT = {
   formatId: FORMAT_ID,
-  key: 'catalogo/vb-electric/listino-1-2026',
+  key: 'catalogo/vq-electric/listino-1-2026',
   name: 'Listino 1/2026',
   fields: { brand: '1fwsl7uqtdo8wukfvwfyh', title: 'Listino 1/2026', order: 2 },
 };
@@ -73,7 +73,7 @@ function makeHarness(publishOutcome: 'ok' | 'rejected' | 'throws' = 'ok') {
   setCustomContent.mockImplementation((params) => ({
     resolve: async () => {
       if (publishOutcome === 'rejected') {
-        return err(new Error("Reference 'brand' points at content 'vb-electric', which does not exist"));
+        return err(new Error("Reference 'brand' points at content 'vq-electric', which does not exist"));
       }
       if (publishOutcome === 'throws') {
         throw new Error('boom');
@@ -206,12 +206,12 @@ describe('CommandContentPushCustom', () => {
     expect(harness.setCustomContent).toHaveBeenCalledTimes(1);
     expect(harness.setCustomContent).toHaveBeenCalledWith({
       formatId: FORMAT_ID,
-      key: 'catalogo/vb-electric/listino-1-2026',
+      key: 'catalogo/vq-electric/listino-1-2026',
       name: 'Listino 1/2026',
       locale: 'it-it',
       fields: { brand: '1fwsl7uqtdo8wukfvwfyh', title: 'Listino 1/2026', order: 2 },
     });
-    expect(harness.showPublished).toHaveBeenCalledWith('0jxfjz4zljxzqfdl4wtt8', 'catalogo/vb-electric/listino-1-2026');
+    expect(harness.showPublished).toHaveBeenCalledWith('0jxfjz4zljxzqfdl4wtt8', 'catalogo/vq-electric/listino-1-2026');
     expect(harness.resolveInvalidation).toHaveBeenCalledTimes(1);
     expect(harness.showError).not.toHaveBeenCalled();
   });
@@ -245,7 +245,7 @@ describe('CommandContentPushCustom', () => {
 
     await harness.command.execute({ filePath: file, locale: 'it-it' });
 
-    expect(harness.showError).toHaveBeenCalledWith("Reference 'brand' points at content 'vb-electric', which does not exist");
+    expect(harness.showError).toHaveBeenCalledWith("Reference 'brand' points at content 'vq-electric', which does not exist");
     expect(harness.showPublished).not.toHaveBeenCalled();
     expect(harness.resolveInvalidation).not.toHaveBeenCalled();
   });

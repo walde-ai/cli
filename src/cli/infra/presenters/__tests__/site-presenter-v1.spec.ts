@@ -18,7 +18,7 @@ function makePresenter(): SitePresenterV1 {
 }
 
 function makeSite(code: string | null): Site {
-  return new Site('f3l28mzjgir93hs641qp0', 'bonanno-prod', SiteState.UPDATE_REQUESTED, 'eu-central-1', none(), [], null, code === null ? none() : some(code as never));
+  return new Site('f3l28mzjgir93hs641qp0', 'borvano-prod', SiteState.UPDATE_REQUESTED, 'eu-central-1', none(), [], null, code === null ? none() : some(code as never));
 }
 
 describe('SitePresenterV1 requestDeleteConfirmation', () => {

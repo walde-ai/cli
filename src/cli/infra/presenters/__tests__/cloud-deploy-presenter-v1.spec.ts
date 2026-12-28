@@ -11,7 +11,7 @@ import {
   formatCloudDeployWhen,
 } from '@/cli/infra/presenters/cloud-deploy-presenter-v1';
 
-const SITE = 'Bonanno Rappresentanze (prod)';
+const SITE = 'Borvano Confezionature (prod)';
 const NOW = new Date('2026-12-16T10:05:00.000Z');
 const REFUSAL_MESSAGE = '[store/protected-removal] Store "notes" has termination protection enabled and cannot be removed by a push. To delete the store, first set terminationProtection to WaldeStore.TERMINATION_PROTECTION_DISABLED and push, then remove the store and push again.';
 
@@ -54,7 +54,7 @@ const NO_OUTCOME: CloudDeploySummary = {
 describe('formatCloudDeployList', () => {
   it('prints one block of three lines per deploy, every state of Surfaces', () => {
     expect(formatCloudDeployList(SITE, [IN_PROGRESS, COMPLETED, REFUSED, FAILED, NO_OUTCOME], { now: NOW })).toBe([
-      'Site: Bonanno Rappresentanze (prod)',
+      'Site: Borvano Confezionature (prod)',
       '',
       '4ewrx3mq8jyzfllaexuaw-deploy-1797374699113',
       '  In progress           2026-12-16 10:04:03 UTC',
@@ -79,7 +79,7 @@ describe('formatCloudDeployList', () => {
   });
 
   it('prints the empty list', () => {
-    expect(formatCloudDeployList(SITE, [], { now: NOW })).toBe('Site: Bonanno Rappresentanze (prod)\n\nNo cloud code deploys yet.');
+    expect(formatCloudDeployList(SITE, [], { now: NOW })).toBe('Site: Borvano Confezionature (prod)\n\nNo cloud code deploys yet.');
   });
 
   it('paints the state word by its meaning', () => {
@@ -96,7 +96,7 @@ describe('formatCloudDeployList', () => {
 describe('formatCloudDeployStatus', () => {
   it('prints a refusal with its reason, store and message', () => {
     expect(formatCloudDeployStatus(SITE, REFUSED, { now: NOW })).toBe([
-      'Site: Bonanno Rappresentanze (prod)',
+      'Site: Borvano Confezionature (prod)',
       '',
       'Deploy     4ewrx3mq8jyzfllaexuaw-deploy-1797374461832',
       'State      Refused',
@@ -115,7 +115,7 @@ describe('formatCloudDeployStatus', () => {
 
   it('prints a completed deploy with its changes', () => {
     expect(formatCloudDeployStatus(SITE, COMPLETED, { now: NOW })).toBe([
-      'Site: Bonanno Rappresentanze (prod)',
+      'Site: Borvano Confezionature (prod)',
       '',
       'Deploy     4ewrx3mq8jyzfllaexuaw-deploy-1797374640113',
       'State      Completed',
@@ -127,7 +127,7 @@ describe('formatCloudDeployStatus', () => {
 
   it('prints a deploy in progress with the command that reads it again', () => {
     expect(formatCloudDeployStatus(SITE, IN_PROGRESS, { now: NOW })).toBe([
-      'Site: Bonanno Rappresentanze (prod)',
+      'Site: Borvano Confezionature (prod)',
       '',
       'Deploy     4ewrx3mq8jyzfllaexuaw-deploy-1797374699113',
       'State      In progress',
@@ -139,7 +139,7 @@ describe('formatCloudDeployStatus', () => {
 
   it('prints a failure with its stage and message', () => {
     expect(formatCloudDeployStatus(SITE, FAILED, { now: NOW })).toBe([
-      'Site: Bonanno Rappresentanze (prod)',
+      'Site: Borvano Confezionature (prod)',
       '',
       'Deploy     4ewrx3mq8jyzfllaexuaw-deploy-1797374032110',
       'State      Failed',
@@ -153,7 +153,7 @@ describe('formatCloudDeployStatus', () => {
 
   it('prints a deploy with no outcome after twenty-five minutes', () => {
     expect(formatCloudDeployStatus(SITE, NO_OUTCOME, { now: NOW })).toBe([
-      'Site: Bonanno Rappresentanze (prod)',
+      'Site: Borvano Confezionature (prod)',
       '',
       'Deploy     4ewrx3mq8jyzfllaexuaw-deploy-1797369040113',
       'State      No outcome recorded',

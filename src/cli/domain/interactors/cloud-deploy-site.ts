@@ -17,7 +17,7 @@ export interface CloudDeploySiteOptions {
 
 export interface CloudDeploySite {
   readonly siteId: string;
-  /** `Bonanno Rappresentanze (prod)`: the site's name and the stage, or the id given. */
+  /** `Borvano Confezionature (prod)`: the site's name and the stage, or the id given. */
   readonly siteLabel: string;
   readonly walde: ReturnType<typeof MakeWaldeAdmin>;
 }

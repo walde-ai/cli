@@ -45,13 +45,13 @@ const SETTINGS: WaldeAdminConfigData = {
 const INSTALL_URL = 'https://github.com/apps/walde/installations/new?state=s';
 const AUTHORIZE_URL = 'https://github.com/login/oauth/authorize?state=s';
 const USER: GitHubInstallation = { installationId: '58120394', account: 'alessandro-maggio', accountType: 'user', repositorySelection: 'all', projectIds: [] };
-const ORG: GitHubInstallation = { installationId: '77001', account: 'bonanno', accountType: 'organization', repositorySelection: 'selected', projectIds: [] };
+const ORG: GitHubInstallation = { installationId: '77001', account: 'borvano', accountType: 'organization', repositorySelection: 'selected', projectIds: [] };
 const NOW = Date.parse('2026-12-18T10:00:00.000Z');
 
 function connection(state: GitHubConnection['state'], extra: Partial<GitHubConnection> = {}): GitHubConnection {
   return {
     state,
-    repository: { fullName: 'alessandro-maggio/bonanno-rappresentanze', url: 'https://github.com/alessandro-maggio/bonanno-rappresentanze', private: true },
+    repository: { fullName: 'alessandro-maggio/borvano-confezionature', url: 'https://github.com/alessandro-maggio/borvano-confezionature', private: true },
     branch: 'walde',
     lastSync: null,
     conflict: null,
@@ -81,7 +81,7 @@ function install(fake: Partial<Fake>) {
     authorization: [{ login: 'alessandro-maggio', expiresAt: '2026-12-18T18:00:00.000Z' }],
     connections: [null, connection('syncing'), connection('synced')],
     connect: () => ok(connection('syncing')),
-    repositories: [{ fullName: 'bonanno/site', private: true, defaultBranch: 'main' }],
+    repositories: [{ fullName: 'borvano/site', private: true, defaultBranch: 'main' }],
     ...fake,
   };
   const nextInstallations = sequence(full.installations);
@@ -102,7 +102,7 @@ function install(fake: Partial<Fake>) {
     get: calls.getConnection, connect: calls.connect, sync: calls.sync, replaceBranch: calls.replaceBranch, disconnect: calls.disconnect,
   };
   const project = {
-    get: () => ({ resolve: async () => ok({ name: 'Bonanno Rappresentanze', stages: [{ name: 'prod', siteId: 's1' }] }) }),
+    get: () => ({ resolve: async () => ok({ name: 'Borvano Confezionature', stages: [{ name: 'prod', siteId: 's1' }] }) }),
     github: () => projectGitHub,
   };
   const github = {
@@ -136,7 +136,7 @@ function presenter(answers: Partial<Record<'account' | 'kind' | 'name' | 'existi
     askAccount: vi.fn(async () => answers.account ?? USER.account),
     askRepositoryKind: vi.fn(async () => answers.kind ?? 'new'),
     askName: vi.fn(async (suggested: string) => answers.name ?? suggested),
-    askExistingRepository: vi.fn(async () => answers.existing ?? 'bonanno/site'),
+    askExistingRepository: vi.fn(async () => answers.existing ?? 'borvano/site'),
     askVisibility: vi.fn(async () => answers.visibility ?? 'private'),
     askBranch: vi.fn(async (suggested: string) => answers.branch ?? suggested),
     presentCreating: vi.fn(), presentConnecting: vi.fn(), presentStepDone: vi.fn(), presentSyncStep: vi.fn(), presentSyncWait: vi.fn(),
@@ -174,29 +174,29 @@ describe('walde github connect', () => {
     const p = presenter();
     await new CommandGitHubConnect(deps(), p as never).execute({ project: 'p-1' });
 
-    expect(p.presentProject).toHaveBeenCalledWith('Bonanno Rappresentanze');
+    expect(p.presentProject).toHaveBeenCalledWith('Borvano Confezionature');
     expect(p.askAccount).toHaveBeenCalledWith([USER.account]);
-    expect(p.askName).toHaveBeenCalledWith('bonanno-rappresentanze');
+    expect(p.askName).toHaveBeenCalledWith('borvano-confezionature');
     expect(calls.connect).toHaveBeenCalledWith({
       installationId: USER.installationId,
-      repository: { create: { name: 'bonanno-rappresentanze', private: true } },
+      repository: { create: { name: 'borvano-confezionature', private: true } },
       branch: 'walde',
     });
-    expect(p.presentCreating).toHaveBeenCalledWith('alessandro-maggio/bonanno-rappresentanze');
+    expect(p.presentCreating).toHaveBeenCalledWith('alessandro-maggio/borvano-confezionature');
     expect(p.presentStepDone).toHaveBeenCalled();
     expect(p.presentSyncStep).toHaveBeenCalledWith({ kind: 'connect', branch: 'walde' });
     expect(p.presentSyncWait).toHaveBeenCalledWith({ kind: 'settled', connection: connection('synced') }, null);
-    expect(p.presentConnected).toHaveBeenCalledWith('https://github.com/alessandro-maggio/bonanno-rappresentanze');
+    expect(p.presentConnected).toHaveBeenCalledWith('https://github.com/alessandro-maggio/borvano-confezionature');
     expect(calls.installUrl).not.toHaveBeenCalled();
   });
 
   it('connects an existing repository picked from the installation\'s list', async () => {
     const calls = install({ installations: [[USER, ORG]] });
-    const p = presenter({ account: 'bonanno', kind: 'existing', branch: 'website' });
+    const p = presenter({ account: 'borvano', kind: 'existing', branch: 'website' });
     await new CommandGitHubConnect(deps(), p as never).execute({ project: 'p-1' });
-    expect(p.askExistingRepository).toHaveBeenCalledWith(['bonanno/site']);
-    expect(calls.connect).toHaveBeenCalledWith({ installationId: ORG.installationId, repository: { existing: 'bonanno/site' }, branch: 'website' });
-    expect(p.presentConnecting).toHaveBeenCalledWith('bonanno/site');
+    expect(p.askExistingRepository).toHaveBeenCalledWith(['borvano/site']);
+    expect(calls.connect).toHaveBeenCalledWith({ installationId: ORG.installationId, repository: { existing: 'borvano/site' }, branch: 'website' });
+    expect(p.presentConnecting).toHaveBeenCalledWith('borvano/site');
   });
 
   it('with --create or --repo asks nothing; --public makes the repository public and --branch names the branch', async () => {
@@ -222,18 +222,18 @@ describe('walde github connect', () => {
     expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ create: 'a', repo: 'b/c' })))
       .toEqual({ kind: 'create-and-repo' });
     const calls = install({ connections: [connection('synced')], installations: [[]] });
-    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'bonanno/site' })))
-      .toEqual({ kind: 'already-connected', projectName: 'Bonanno Rappresentanze', fullName: 'alessandro-maggio/bonanno-rappresentanze' });
+    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'borvano/site' })))
+      .toEqual({ kind: 'already-connected', projectName: 'Borvano Confezionature', fullName: 'alessandro-maggio/borvano-confezionature' });
     expect(calls.installUrl).not.toHaveBeenCalled();
   });
 
   it('needs --account without prompts when there are several installations, and refuses an account it does not know', async () => {
     install({ installations: [[USER, ORG]] });
     expect(await failureOf(new CommandGitHubConnect(deps(), presenter({ terminal: false }) as never).execute({ project: 'p-1', create: 'x' })))
-      .toEqual({ kind: 'account-required', accounts: ['alessandro-maggio', 'bonanno'] });
+      .toEqual({ kind: 'account-required', accounts: ['alessandro-maggio', 'borvano'] });
     install({ installations: [[USER, ORG]] });
     expect(await failureOf(new CommandGitHubConnect(deps(), presenter({ terminal: false }) as never).execute({ project: 'p-1', create: 'x', account: 'nobody' })))
-      .toEqual({ kind: 'account-not-found', account: 'nobody', accounts: ['alessandro-maggio', 'bonanno'] });
+      .toEqual({ kind: 'account-not-found', account: 'nobody', accounts: ['alessandro-maggio', 'borvano'] });
   });
 
   it('without an installation prints the install URL, polls every 3 seconds, and goes on with the new installation', async () => {
@@ -271,7 +271,7 @@ describe('walde github connect', () => {
   it('a personal repository without a live authorization prints the authorize URL and waits for it first', async () => {
     const calls = install({ authorization: [null, null, { login: 'alessandro-maggio', expiresAt: '2026-12-18T18:00:00.000Z' }] });
     const p = presenter({ terminal: true });
-    await new CommandGitHubConnect(deps(), p as never).execute({ project: 'p-1', create: 'bonanno-rappresentanze' });
+    await new CommandGitHubConnect(deps(), p as never).execute({ project: 'p-1', create: 'borvano-confezionature' });
     expect(calls.authorizeUrl).toHaveBeenCalledWith({ returnTo: 'cli' });
     expect(p.presentAuthorizeUrl).toHaveBeenCalledWith(AUTHORIZE_URL);
     expect(p.presentAuthorized).toHaveBeenCalledWith('alessandro-maggio');
@@ -287,20 +287,20 @@ describe('walde github connect', () => {
 
   it('words the refusals of connect: branch-exists, repository-exists, and no-access with the settings URL of the account', async () => {
     install({ installations: [[ORG]], connect: () => err(refused('branch-exists')) });
-    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'bonanno/site', branch: 'website' })))
-      .toEqual({ kind: 'branch-exists', branch: 'website', fullName: 'bonanno/site' });
+    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'borvano/site', branch: 'website' })))
+      .toEqual({ kind: 'branch-exists', branch: 'website', fullName: 'borvano/site' });
 
     install({ connect: () => err(refused('repository-exists')) });
-    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', create: 'bonanno-rappresentanze' })))
-      .toEqual({ kind: 'repository-exists', fullName: 'alessandro-maggio/bonanno-rappresentanze' });
+    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', create: 'borvano-confezionature' })))
+      .toEqual({ kind: 'repository-exists', fullName: 'alessandro-maggio/borvano-confezionature' });
 
     install({ connect: () => err(refused('no-access')) });
-    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'bonanno/private-thing' })))
-      .toEqual({ kind: 'no-access', fullName: 'bonanno/private-thing', settingsUrl: 'https://github.com/settings/installations/58120394' });
+    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'borvano/private-thing' })))
+      .toEqual({ kind: 'no-access', fullName: 'borvano/private-thing', settingsUrl: 'https://github.com/settings/installations/58120394' });
 
     install({ installations: [[ORG]], connect: () => err(refused('no-access')) });
-    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'bonanno/private-thing' })))
-      .toEqual({ kind: 'no-access', fullName: 'bonanno/private-thing', settingsUrl: 'https://github.com/organizations/bonanno/settings/installations/77001' });
+    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'borvano/private-thing' })))
+      .toEqual({ kind: 'no-access', fullName: 'borvano/private-thing', settingsUrl: 'https://github.com/organizations/borvano/settings/installations/77001' });
 
     install({ connect: () => err(refused('invalid-branch')) });
     expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'a/b', branch: 'x..y' })))
@@ -309,8 +309,8 @@ describe('walde github connect', () => {
 
   it('answers already-connected from a connect that lost the race with the connection that won', async () => {
     install({ connections: [null, connection('synced')], connect: () => err(refused('already-connected')) });
-    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'bonanno/site' })))
-      .toEqual({ kind: 'already-connected', projectName: 'Bonanno Rappresentanze', fullName: 'alessandro-maggio/bonanno-rappresentanze' });
+    expect(await failureOf(new CommandGitHubConnect(deps(), presenter() as never).execute({ project: 'p-1', repo: 'borvano/site' })))
+      .toEqual({ kind: 'already-connected', projectName: 'Borvano Confezionature', fullName: 'alessandro-maggio/borvano-confezionature' });
   });
 
   it('prints still running after 5 minutes of syncing, without the Connected line', async () => {
@@ -356,7 +356,7 @@ describe('walde github sync, replace and disconnect', () => {
     const failing = install({});
     failing.sync.mockReturnValueOnce({ resolve: async () => err(refused('not-connected')) });
     expect(await failureOf(new CommandGitHubSync(deps(), presenter() as never).execute({ project: 'p-1' })))
-      .toEqual({ kind: 'not-connected', projectName: 'Bonanno Rappresentanze' });
+      .toEqual({ kind: 'not-connected', projectName: 'Borvano Confezionature' });
   });
 
   it('replace asks for the branch name unless --confirm, and refuses a name that does not match', async () => {
@@ -379,14 +379,14 @@ describe('walde github sync, replace and disconnect', () => {
 
     install({ connections: [null] });
     expect(await failureOf(new CommandGitHubReplace(deps(), presenter() as never).execute({ project: 'p-1' })))
-      .toEqual({ kind: 'not-connected', projectName: 'Bonanno Rappresentanze' });
+      .toEqual({ kind: 'not-connected', projectName: 'Borvano Confezionature' });
   });
 
   it('disconnect asks first unless --confirm, and a declined prompt changes nothing', async () => {
     const calls = install({ connections: [connection('synced')] });
     const declined = presenter({ confirm: false });
     await new CommandGitHubDisconnect(deps(), declined as never).execute({ project: 'p-1' });
-    expect(declined.confirmDisconnect).toHaveBeenCalledWith('alessandro-maggio/bonanno-rappresentanze');
+    expect(declined.confirmDisconnect).toHaveBeenCalledWith('alessandro-maggio/borvano-confezionature');
     expect(declined.presentDisconnectCancelled).toHaveBeenCalled();
     expect(calls.disconnect).not.toHaveBeenCalled();
 
@@ -402,11 +402,11 @@ describe('walde github sync, replace and disconnect', () => {
 describe('helpers', () => {
   it('builds the settings URL of a personal account and of an organization', () => {
     expect(installationSettingsUrl(USER)).toBe('https://github.com/settings/installations/58120394');
-    expect(installationSettingsUrl(ORG)).toBe('https://github.com/organizations/bonanno/settings/installations/77001');
+    expect(installationSettingsUrl(ORG)).toBe('https://github.com/organizations/borvano/settings/installations/77001');
   });
 
   it('suggests a repository name from the project name', () => {
-    expect(repositorySlug('Bonanno Rappresentanze')).toBe('bonanno-rappresentanze');
+    expect(repositorySlug('Borvano Confezionature')).toBe('borvano-confezionature');
     expect(repositorySlug('  Café & Co. ')).toBe('caf-co.');
     expect(repositorySlug('x'.repeat(120))).toHaveLength(100);
   });
