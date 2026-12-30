@@ -137,6 +137,17 @@ The model is checked when you push.
 No problems found.`);
   }, CHECK_TIMEOUT_MS);
 
+  it('shows what the agent needs of its model, and for which tool', async () => {
+    Object.entries(PROJECT).forEach(([file, text]) => write(file, text));
+    const [tool, agent] = [PROJECT['tools/get-order.ts'], PROJECT['agents/support.ts']];
+    write('tools/get-order.ts', `import { WaldeModel } from '@walde.ai/sdk';\n${tool.replace("  async handler", "  readonly needs = [WaldeModel.IMAGES, WaldeModel.PDFS];\n  async handler")}`);
+    write('agents/support.ts', `import { WaldeFileView } from '@walde.ai/sdk';\n${agent.replace('[GetOrder]', '[GetOrder.optional(), WaldeFileView.images()]')}`);
+    await profile(chat);
+    output.length = 0;
+    await check('support-chat');
+    expect(output.join('\n')).toContain('\n  Needs    images and PDFs, for get_order (optional)\n           images, for the viewing of files\n  Skills   refunds\n');
+  }, CHECK_TIMEOUT_MS);
+
   it('shows the note tool with the list it is on and who receives the notes', async () => {
     Object.entries({ ...PROJECT, ...STEP_FILES }).forEach(([file, text]) => write(file, text));
     await profile({ name: 'SupportSteps' });

@@ -1,4 +1,4 @@
-import type { AgentToolSource, CheckedAgents, ScaffoldedAgent, ScaffoldedAgentProfile, WaldeNoteRecipient } from '@walde.ai/sdk';
+import type { AgentModelNeed, AgentToolSource, CheckedAgents, ScaffoldedAgent, ScaffoldedAgentProfile, WaldeNoteRecipient } from '@walde.ai/sdk';
 
 import type { AgentProfileCheckedOutput, AgentStepCheckedOutput, IAgentPresenter } from '@/cli/domain/ports/presenters/i-agent-presenter';
 
@@ -32,8 +32,15 @@ function readerOf(recipient: WaldeNoteRecipient): string {
   }
 }
 
+const CAPABILITY_NAMES: Readonly<Record<AgentModelNeed['needs'][number], string>> = { images: 'images', pdfs: 'PDFs' };
+
+/** What the model must be able to read, and for what. */
+function needOf({ tool, needs, required }: AgentModelNeed): string {
+  return `${needs.map((need) => CAPABILITY_NAMES[need]).join(' and ')}, for ${tool ?? 'the viewing of files'}${required ? '' : ' (optional)'}`;
+}
+
 /** What the agent can use and reach, for a chat or for a step. */
-function meansOf({ tools: classes, note, permissions }: Pick<CheckedAgents['agents'][number], 'tools' | 'note' | 'permissions'>, skills: readonly string[]): readonly string[] {
+function meansOf({ tools: classes, note, permissions, modelNeeds = [] }: Pick<CheckedAgents['agents'][number], 'tools' | 'note' | 'permissions' | 'modelNeeds'>, skills: readonly string[]): readonly string[] {
   const tools = [
     ...classes.map(({ toolName, source }) => ({ toolName, source: sourceOf(source) })),
     ...(note === null ? [] : [{ toolName: NOTE_TOOL_NAME, source: `${sourceOf(note.source)}  to ${readerOf(note.recipient)}` }]),
@@ -41,6 +48,7 @@ function meansOf({ tools: classes, note, permissions }: Pick<CheckedAgents['agen
   const toolWidth = Math.max(0, ...tools.map(({ toolName }) => toolName.length)) + 3;
   return [
     ...field('Tools', tools.map(({ toolName, source }) => `${toolName.padEnd(toolWidth)}${source}`)),
+    ...(modelNeeds.length === 0 ? [] : field('Needs', modelNeeds.map(needOf))),
     ...field('Skills', skills),
     ...field('Data', permissions.map((grant) => `${grant.kind} ${grant.name}: ${grant.capabilities.join(', ')}`)),
   ];

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/accelerates-it/walde/compare/v0.12.1...v0.13.0) (2026-12-28)
+
+
+### Features
+
+* **agent-harness,agent-host,sdk,api,gateway:** one composition for every agent, and what its model can do ([#2257](https://github.com/accelerates-it/walde/issues/2257)) ([#2291](https://github.com/accelerates-it/walde/issues/2291)) ([1ed3c15](https://github.com/accelerates-it/walde/commit/1ed3c15f0a2423cf6673c17790d6600c4e82fe8f))
+
 ## [0.12.1](https://github.com/accelerates-it/walde/compare/v0.12.0...v0.12.1) (2026-12-27)
 
 
