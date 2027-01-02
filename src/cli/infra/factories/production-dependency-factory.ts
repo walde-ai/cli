@@ -38,6 +38,10 @@ import { CloudCommandGroupDependencies } from '@/cli/infra/commands/cloud/index'
 import { DeployCommandGroupDependencies } from '@/cli/infra/commands/deploy/index';
 import { BillingCommandGroupDependencies } from '@/cli/infra/commands/billing/index';
 import { GitHubCommandGroupDependencies } from '@/cli/infra/commands/github/index';
+import { MemberCommandGroupDependencies } from '@/cli/infra/commands/member/index';
+import { StripeCommandGroupDependencies } from '@/cli/infra/commands/stripe/index';
+import { WhatsAppCommandGroupDependencies } from '@/cli/infra/commands/whatsapp/index';
+import type { LinkedAccountCommandGroupDependencies } from '@/cli/infra/commands/linked-account/index';
 import { SystemWaitClock } from '@/cli/infra/adapters/system-wait-clock';
 import { ICredentialsRepoFactory } from '@/cli/domain/ports/in/i-credentials-repo-factory';
 import { ConfigLoaderFactory } from '@/cli/infra/factories/index';
@@ -186,6 +190,7 @@ export class ProductionDependencyFactory implements DependencyFactory {
     return {
       get: {
         credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
         credentialParser: new JWTCredentialParser(),
         presenter: PresenterFactory.createCredentialsPresenter(),
       },
@@ -196,6 +201,8 @@ export class ProductionDependencyFactory implements DependencyFactory {
       },
       getToken: {
         credentialsProvider: this.createCredentialsRepo(),
+        configLoader: ConfigLoaderFactory.Create(),
+        presenter: PresenterFactory.createCredentialsPresenter(),
       },
     };
   }
@@ -524,11 +531,36 @@ export class ProductionDependencyFactory implements DependencyFactory {
     };
   }
 
+  createLinkedAccountCommandGroupDependencies(): LinkedAccountCommandGroupDependencies {
+    return { credentialsProvider: this.createCredentialsRepo(), configLoader: ConfigLoaderFactory.Create() };
+  }
+
+  createWhatsAppCommandGroupDependencies(): WhatsAppCommandGroupDependencies {
+    return {
+      credentialsProvider: this.createCredentialsRepo(),
+      configLoader: ConfigLoaderFactory.Create(),
+    };
+  }
+
+  createStripeCommandGroupDependencies(): StripeCommandGroupDependencies {
+    return {
+      credentialsProvider: this.createCredentialsRepo(),
+      configLoader: ConfigLoaderFactory.Create(),
+    };
+  }
+
   createGitHubCommandGroupDependencies(): GitHubCommandGroupDependencies {
     return {
       credentialsProvider: this.createCredentialsRepo(),
       configLoader: ConfigLoaderFactory.Create(),
       clock: new SystemWaitClock(),
+    };
+  }
+
+  createMemberCommandGroupDependencies(): MemberCommandGroupDependencies {
+    return {
+      credentialsProvider: this.createCredentialsRepo(),
+      configLoader: ConfigLoaderFactory.Create(),
     };
   }
 

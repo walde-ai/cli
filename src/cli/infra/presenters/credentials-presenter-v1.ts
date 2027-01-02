@@ -1,6 +1,7 @@
 import { ICredentialsPresenterV1 } from '@/cli/domain/ports/presenters/i-credentials-presenter-v1';
 import { ParsedCredentials } from '@/cli/domain/ports/out/credential-parser';
 import { ISpinnerComponent } from '@/cli/domain/ports/presenters/components/i-spinner-component';
+import { printableText } from '@/cli/domain/utils/terminal-text';
 import { CliTheme } from './cli-theme';
 
 /**
@@ -57,12 +58,30 @@ export class CredentialsPresenterV1 implements ICredentialsPresenterV1 {
   }
 
   /**
-   * Display error when no credentials found
+   * Nobody has signed in on this stage
    */
-  public displayNoCredentials(): void {
+  public displayNoCredentials(loginCommand: string): void {
     console.error(CliTheme.error('✗ No credentials found'));
-    console.error(CliTheme.soft('Run'), CliTheme.accent('"walde login"'), CliTheme.soft('to authenticate'));
+    console.error(CliTheme.soft('Run'), CliTheme.accent(`"${loginCommand}"`), CliTheme.soft('to authenticate'));
     // Scripts check the session through the exit code: no credentials is a failure.
+    process.exitCode = 1;
+  }
+
+  /**
+   * The sign-in is stored, and its tokens cannot be renewed any more
+   */
+  public displaySignInOver(loginCommand: string): void {
+    console.error(CliTheme.error('✗ The sign-in is over, and its tokens cannot be renewed.'));
+    console.error(CliTheme.body(`Start a new one with: ${loginCommand}`));
+    process.exitCode = 1;
+  }
+
+  /**
+   * The sign-in is stored, and this renewal of its token failed
+   */
+  public displayNotRenewed(reason: string): void {
+    console.error(CliTheme.error('✗ The token could not be renewed.'));
+    console.error(CliTheme.body(`Reason: ${printableText(reason)}`));
     process.exitCode = 1;
   }
 
@@ -71,6 +90,13 @@ export class CredentialsPresenterV1 implements ICredentialsPresenterV1 {
    */
   public startRefreshLoading(): void {
     this.spinner.start('Refreshing authentication tokens...');
+  }
+
+  /**
+   * Stop loading, before a failure is shown
+   */
+  public stopRefreshLoading(): void {
+    this.spinner.stop();
   }
 
   /**
@@ -88,11 +114,6 @@ export class CredentialsPresenterV1 implements ICredentialsPresenterV1 {
     this.spinner.stop();
     console.error(CliTheme.error(`✗ ${errorMessage}`));
     process.exitCode = 1;
-
-    if (errorMessage.includes('refresh token has expired') ||
-        errorMessage.includes('Please login again')) {
-      console.log(CliTheme.soft('Run "walde login" to authenticate with fresh credentials'));
-    }
   }
 
   /**

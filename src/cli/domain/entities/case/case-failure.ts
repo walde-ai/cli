@@ -1,5 +1,7 @@
 import { WaldeAuthenticationError, WaldeCaseError, WaldeValidationError, WaldeWorkflowError } from '@walde.ai/sdk';
 
+import { accessHintOf } from '@/cli/domain/utils/access-hint';
+
 /** A failure in the words of a command: what went wrong and, on a second line, what helps. */
 export interface CaseFailure {
   readonly message: string;
@@ -27,9 +29,7 @@ export function caseFailureOf(error: unknown, command: FailedCaseCommand): CaseF
     return { message: messageOf(error, command), hint: error.reason === 'already-taken' ? 'Assign it with assign({ user }) of the admin SDK.' : null };
   }
   if (isForbidden(error)) {
-    // Only this 403 is about the role. Others come from in front of the platform and say nothing about it.
-    const hint = error.message.includes('home.case.') ? 'Members can list, read and comment. Everything else needs a root user.' : null;
-    return { message: withoutCode(error.message), hint };
+    return { message: withoutCode(error.message), hint: accessHintOf(error.message) ?? roleHintOf(error.message) };
   }
   if (error instanceof WaldeWorkflowError) {
     return { message: error.message, hint: null };
@@ -38,6 +38,11 @@ export function caseFailureOf(error: unknown, command: FailedCaseCommand): CaseF
     return { message: withoutCode(error.message), hint: null };
   }
   return null;
+}
+
+/** Only this 403 is about the role. Others come from in front of the platform and say nothing about it. */
+function roleHintOf(message: string): string | null {
+  return message.includes('home.case.') ? 'Members can list, read and comment. Everything else needs a root user.' : null;
 }
 
 /** Whether the caller may not do what was asked. */

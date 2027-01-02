@@ -14,7 +14,7 @@ export function createToolRunCommand(_deps: ToolRunDependencies): Command {
     .description('Run one agent tool in the running walde dev, without an agent and without a model')
     .argument('<tool>', 'The name of the tool (its file\'s name, e.g. get-order)')
     .requiredOption('--data <json>', 'The input of the tool, as the model would send it')
-    .option('--person <json>', 'The person of the run: {"email":"...","name":"...","language":"..."} (nobody by default)')
+    .option('--person <json>', 'The person of the run: {"email":"...","name":"...","language":"..."}, with "user":{"scope":"pool","pool":"...","userId":"..."} for a user of a user pool (nobody by default)')
     .option('--port <port>', `The port walde dev serves on (${LOCAL_DEV_SERVER_PORT})`, Number, LOCAL_DEV_SERVER_PORT)
     .option('--format <format>', 'Output format: text or json', 'text')
     .action(async (tool: string, options: { data: string; person?: string; port: number; format: string }) => {

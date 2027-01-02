@@ -1,6 +1,8 @@
 import { MakeWaldeAdmin, CredentialsProvider, SiteState } from '@walde.ai/sdk';
 import { ISitePresenter } from '@/cli/domain/ports/presenters/i-site-presenter';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
+import { commandOnSite } from '@/cli/domain/utils/command-on-site';
+import { WaitForSite } from './wait-for-site';
 
 /**
  * Command interactor for site delete operation.
@@ -16,7 +18,7 @@ export class CommandSiteDelete {
     private readonly configLoader: ILoadConfig
   ) {}
 
-  async execute(siteId: string, options: { confirm?: boolean; waitSeconds?: number }): Promise<void> {
+  async execute(siteId: string, options: { confirm?: boolean; waitSeconds?: number; stage?: string }): Promise<void> {
     try {
       const config = await this.configLoader.execute();
       const walde = MakeWaldeAdmin({
@@ -69,14 +71,20 @@ export class CommandSiteDelete {
       this.presenter.stopLoading();
       this.presenter.startLoading('Waiting for site deletion to complete...');
 
-      const awaitResult = await deleteFuture.ready({ timeoutMs: options.waitSeconds * 1000 }).resolve();
+      const end = await new WaitForSite().execute({
+        ready: deleteFuture.ready({ timeoutMs: options.waitSeconds * 1000 }),
+        read: walde.site({ id: siteId }).get(),
+        target: SiteState.DELETED,
+      });
 
       this.presenter.stopLoading();
 
-      if (awaitResult.isOk()) {
+      if (end.kind === 'settled') {
         this.presenter.presentSiteDeleted();
+      } else if (end.kind === 'failed') {
+        this.presenter.presentDeletionFailed({ siteId, deleteCommand: commandOnSite(['walde', 'site', 'delete', '--id', siteId], { stage: options.stage }) });
       } else {
-        this.presenter.presentError(awaitResult.unwrapErr());
+        this.presenter.presentDeletionUnfinished({ siteId, stateError: end.stateError, listCommand: commandOnSite(['walde', 'site', 'list'], { stage: options.stage }) });
       }
     } catch (error) {
       this.presenter.stopLoading();

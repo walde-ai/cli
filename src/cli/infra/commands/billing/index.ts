@@ -33,7 +33,7 @@ export type BillingCommandGroupDependencies = BillingCommandDependencies;
 export function createBillingCommandGroup(deps: BillingCommandGroupDependencies): Command {
   const command = new Command('billing');
 
-  command.description("Manage the account's plan, credits, and invoices (account owners only)");
+  command.description("Manage the account's plan, credits, and invoices");
   command.addCommand(withCommonOptions(createBillingStatusCommand(deps)));
   command.addCommand(withCommonOptions(createBillingPlansCommand(deps)));
   command.addCommand(withCommonOptions(createBillingPlanCommand(deps)));

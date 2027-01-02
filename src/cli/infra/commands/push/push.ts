@@ -8,6 +8,7 @@ import { UserError } from '@/cli/domain/exceptions';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ICloudDependencyInstaller } from '@/cli/domain/ports/out/cloud-dependency-installer';
 import { ICloudTypeChecker } from '@/cli/domain/ports/out/cloud-type-checker';
+import { firstDeployFromEnvironment } from '@/cli/infra/adapters/first-deploy-from-environment';
 import { PushOutcomeFileWriter } from '@/cli/infra/adapters/push-outcome-file-writer';
 
 export type PushCommandDependencies = {
@@ -66,7 +67,8 @@ async function executePush(
     await commandPush.execute(workspaceConfig, rootPath, {
       targetOption: options.target,
       siteIdOption: options.siteId,
-      noCacheInvalidation: options.cacheInvalidation === false
+      noCacheInvalidation: options.cacheInvalidation === false,
+      ...firstDeployFromEnvironment(process.env),
     });
   });
 }

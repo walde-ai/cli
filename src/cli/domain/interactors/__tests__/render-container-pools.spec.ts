@@ -5,15 +5,15 @@ import { renderContainerPools } from '../render-container-pools';
 
 const group = (tasks: string[], members: Partial<CloudContainerPoolGroup> = {}): CloudContainerPoolGroup => ({
   pool: 'shared', size: 'm1.medium', tasks, permissions: ['store messages: read'], secrets: [],
-  runsPerContainer: 20, memoryPerRunMb: 204, maxContainers: 5, minWarm: 0, ...members,
+  runsPerContainer: 10, memoryPerRunMb: 409, maxContainers: 5, minWarm: 0, ...members,
 });
 
 describe('renderContainerPools', () => {
   it('prints one aligned row per group', () => {
     expect(renderContainerPools([group(['draft-reply', 'sort-message']), group(['sync-crm'], { secrets: ['CRM_TOKEN'] })])).toBe([
       'Container pools (2):',
-      '  shared  m1.medium  draft-reply, sort-message  20 runs of 204 MB, up to 5 containers  store messages: read',
-      '  shared  m1.medium  sync-crm                   20 runs of 204 MB, up to 5 containers  store messages: read; secret CRM_TOKEN',
+      '  shared  m1.medium  draft-reply, sort-message  10 runs of 409 MB, up to 5 containers  store messages: read',
+      '  shared  m1.medium  sync-crm                   10 runs of 409 MB, up to 5 containers  store messages: read; secret CRM_TOKEN',
     ].join('\n'));
   });
 

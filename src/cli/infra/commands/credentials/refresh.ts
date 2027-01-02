@@ -4,6 +4,7 @@ import { CommandRefreshCredentials } from '@/cli/domain/interactors/command-refr
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ICredentialsPresenterV1 } from '@/cli/domain/ports/presenters/i-credentials-presenter-v1';
 import { Runtime } from '@/cli/infra/runtime';
+import { getStageFromCommand } from '../common-options';
 
 export type CredentialsRefreshDependencies = {
   credentialsProvider: CredentialsProvider;
@@ -19,8 +20,8 @@ export function createRefreshCommand(deps: CredentialsRefreshDependencies): Comm
   
   command
     .description('Refresh authentication tokens using refresh token')
-    .action(async () => {
-      await executeRefreshCredentials(deps);
+    .action(async (_options: object, command: Command) => {
+      await executeRefreshCredentials(deps, getStageFromCommand(command));
     });
 
   return command;
@@ -29,7 +30,7 @@ export function createRefreshCommand(deps: CredentialsRefreshDependencies): Comm
 /**
  * Execute the refresh credentials command
  */
-async function executeRefreshCredentials(deps: CredentialsRefreshDependencies): Promise<void> {
+async function executeRefreshCredentials(deps: CredentialsRefreshDependencies, stage: string | undefined): Promise<void> {
   const runtime = new Runtime();
   await runtime.run(async () => {
     // Load configuration to get Cognito client ID
@@ -49,6 +50,6 @@ async function executeRefreshCredentials(deps: CredentialsRefreshDependencies): 
       config.settings.endpoint
     );
 
-    await interactor.execute();
+    await interactor.execute(stage);
   });
 }

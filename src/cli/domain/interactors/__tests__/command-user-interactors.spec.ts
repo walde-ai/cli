@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ok, type SiteUserSummary } from '@walde.ai/sdk';
+import { err, ok, type SiteUserSummary } from '@walde.ai/sdk';
 
 import { UserError } from '@/cli/domain/exceptions';
 import type { IUserPresenter } from '@/cli/domain/ports/presenters/i-user-presenter';
@@ -12,6 +12,7 @@ import { CommandUserEnable } from '../command-user-enable';
 import { CommandUserList } from '../command-user-list';
 import { CommandUserRemoveGroup } from '../command-user-remove-group';
 import { CommandUserResetPassword } from '../command-user-reset-password';
+import { CommandUserUpdate } from '../command-user-update';
 import type { ResolvedUserPoolTarget, ResolveUserPoolTarget } from '../resolve-user-pool-target';
 
 function makeStubPresenter(confirmResult = true): IUserPresenter & {
@@ -24,6 +25,7 @@ function makeStubPresenter(confirmResult = true): IUserPresenter & {
     presentUserList: (arg) => calls.push({ method: 'presentUserList', arg }),
     presentGroupAdded: (arg) => calls.push({ method: 'presentGroupAdded', arg }),
     presentGroupRemoved: (arg) => calls.push({ method: 'presentGroupRemoved', arg }),
+    presentUserUpdated: (arg) => calls.push({ method: 'presentUserUpdated', arg }),
     presentUserDisabled: (arg) => calls.push({ method: 'presentUserDisabled', arg }),
     presentUserEnabled: (arg) => calls.push({ method: 'presentUserEnabled', arg }),
     presentPasswordReset: (arg) => calls.push({ method: 'presentPasswordReset', arg }),
@@ -42,6 +44,7 @@ const SAMPLE_USER: SiteUserSummary = {
   email: 'alice@acme.com',
   emailVerified: true,
   name: 'Alice',
+  language: '',
   status: 'invited',
   enabled: true,
   attributes: {},
@@ -74,12 +77,13 @@ describe('CommandUser* interactors', () => {
     await new CommandUserCreate(resolver, presenter).execute({
       email: 'Alice@Acme.com',
       name: 'Alice',
+      language: 'it',
       groups: ['admin'],
       attributes: ['department=Eng'],
       local: false,
     });
 
-    expect(profileFn).toHaveBeenCalledWith({ name: 'Alice', attributes: { department: 'Eng' } });
+    expect(profileFn).toHaveBeenCalledWith({ name: 'Alice', language: 'it', attributes: { department: 'Eng' } });
     expect(groupsFn).toHaveBeenCalledWith('admin');
     expect(presenter.calls).toEqual([
       {
@@ -103,6 +107,44 @@ describe('CommandUser* interactors', () => {
         local: false,
       }),
     ).rejects.toThrow(UserError);
+  });
+
+  it('CommandUserUpdate changes what an option names, on a site and in a local pool', async () => {
+    const presenter = makeStubPresenter();
+    const update = vi.fn(async () => ok(undefined));
+    const user = vi.fn(() => ({ profile }));
+    const profile = vi.fn(() => ({ update: () => ({ resolve: update }) }));
+    const localUserPool = vi.fn(() => ({ user }));
+    const targets = [
+      { mode: 'deployed', siteId: 'site-1', poolName: 'users', walde: { site: () => ({ userPool: () => ({ user }) }) } },
+      { mode: 'local', workspaceRoot: '/work', poolName: 'users' },
+    ];
+    const execute = vi.fn(async () => targets.shift());
+    const command = new CommandUserUpdate({ execute } as unknown as ResolveUserPoolTarget, presenter, (() => ({ localUserPool })) as never);
+
+    await command.execute({ email: 'alice@acme.com', language: 'it', local: false });
+    await command.execute({ id: 'sub-1', name: 'Alice Smith', language: 'en', local: true });
+
+    expect(user.mock.calls).toEqual([[{ email: 'alice@acme.com' }], [{ id: 'sub-1' }]]);
+    expect(profile.mock.calls).toEqual([[{ name: undefined, language: 'it' }], [{ name: 'Alice Smith', language: 'en' }]]);
+    expect(localUserPool).toHaveBeenCalledWith({ path: '/work', name: 'users' });
+    expect(presenter.calls).toEqual([
+      { method: 'presentUserUpdated', arg: { user: 'alice@acme.com', pool: 'users' } },
+      { method: 'presentUserUpdated', arg: { user: 'sub-1', pool: 'users' } },
+    ]);
+  });
+
+  it('CommandUserUpdate refuses a wrong option before it looks for the site, and passes a refusal on', async () => {
+    const presenter = makeStubPresenter();
+    const user = { profile: () => ({ update: () => ({ resolve: async () => err('user-pool/user-not-found: No such user.') }) }) };
+    const execute = vi.fn(async () => ({ mode: 'deployed', siteId: 'site-1', poolName: 'users', walde: { site: () => ({ userPool: () => ({ user: () => user }) }) } }));
+    const command = new CommandUserUpdate({ execute } as unknown as ResolveUserPoolTarget, presenter);
+
+    await expect(command.execute({ email: 'alice@acme.com', language: 'Italian', local: false })).rejects.toThrow('"Italian" is not a language. A language is two small letters, such as it.');
+    await expect(command.execute({ email: 'alice@acme.com', local: false })).rejects.toThrow('Say what to change with --name <name> or --language <language>.');
+    expect(execute).not.toHaveBeenCalled();
+    await expect(command.execute({ email: 'alice@acme.com', language: 'it', local: false })).rejects.toThrow('user-pool/user-not-found: No such user.');
+    expect(presenter.calls).toEqual([]);
   });
 
   it('CommandUserList walks every page via cursor until nextCursor is empty', async () => {

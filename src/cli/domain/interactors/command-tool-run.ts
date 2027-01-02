@@ -1,5 +1,5 @@
 import { MakeWaldeWorkspace, WaldeConfigurationError, WaldeValidationError, toolNameOf } from '@walde.ai/sdk';
-import type { WaldeError, WaldeRunPerson } from '@walde.ai/sdk';
+import type { CaseUser, WaldeError, WaldeRunPerson } from '@walde.ai/sdk';
 
 import { UserError } from '@/cli/domain/exceptions';
 import type { IToolPresenter } from '@/cli/domain/ports/presenters/i-tool-presenter';
@@ -9,7 +9,7 @@ export interface CommandToolRunOptions {
   toolName: string;
   /** JSON: the input, as the model would send it. */
   data: string;
-  /** JSON: the person of the run, with `email`, `name` and `language`; nobody when omitted. */
+  /** JSON: the person of the run, with `email`, `name`, `language` and, for a user of a user pool, `user`; nobody when omitted. */
   person?: string;
   /** The port `walde dev` serves on. */
   port: number;
@@ -59,11 +59,12 @@ function parseJson(option: string, value: string): unknown {
   }
 }
 
+/** `walde dev` checks the form of `user`, and its refusal is what the command prints. */
 function parsePerson(value: string): WaldeRunPerson {
   const parsed = parseJson('--person', value);
-  const { email, name, language } = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as Record<string, unknown>;
+  const { email, name, language, user } = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as Record<string, unknown>;
   if (typeof email !== 'string' || typeof name !== 'string' || typeof language !== 'string') {
     throw new UserError('walde tool run --person must have the members "email", "name" and "language", each a string.');
   }
-  return { email, name, language };
+  return { email, name, language, ...(user === undefined ? {} : { user: user as CaseUser }) };
 }

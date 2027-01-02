@@ -27,6 +27,15 @@ export function withCommonOptions(command: Command): Command {
 }
 
 /**
+ * Calls `announce` with the stage of the command, once per run and before the
+ * command does anything. For the root program only: its hook runs for every
+ * command, and a hook on each group would announce the stage again.
+ */
+export function withStageAnnouncement(program: Command, announce: (stage: string | undefined) => void): Command {
+  return program.hook('preAction', (_program, actionCommand) => announce(getStageFromCommand(actionCommand)));
+}
+
+/**
  * Helper function to get the stage option from a command or its parents
  */
 export function getStageFromCommand(command: Command): string | undefined {

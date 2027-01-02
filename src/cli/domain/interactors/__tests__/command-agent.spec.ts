@@ -185,6 +185,47 @@ No problems found.`);
     ]);
   }, CHECK_TIMEOUT_MS);
 
+  it('shows the speaker that a profile declares, and refuses a voice that breaks a rule', async () => {
+    Object.entries(PROJECT).forEach(([file, text]) => write(file, text));
+    await profile(chat);
+    const file = 'dev/cloud/src/agents/support-chat.ts';
+    const silent = fs.readFileSync(path.join(root, file), 'utf8');
+    const speaking = (voice: string): void => write('agents/support-chat.ts', silent.replace(/\}\s*$/, `  readonly voice = ${voice};\n}\n`));
+
+    speaking("{ speaker: 'masculine', instructions: 'Speak slowly.' } as const");
+    output.length = 0;
+    await check('support-chat');
+    expect(output).toContain('  Voice    masculine');
+
+    speaking("{ instructions: 'Speak slowly.' }");
+    output.length = 0;
+    await check('support-chat');
+    expect(output).toContain('  Voice    default');
+
+    speaking("{ speaker: 'robot' }");
+    await expect(check('support-chat')).rejects.toThrow(`${file}: "voice" of profile "support-chat" needs the "speaker" "feminine" or "masculine", or none.`);
+  }, CHECK_TIMEOUT_MS * 3);
+
+  it('shows the user pools that a profile answers, and refuses them without the name of the business', async () => {
+    Object.entries({ ...PROJECT, 'user-pools/members.ts': "import { WaldeUserPool } from '@walde.ai/sdk';\n\nexport class MembersUserPool extends WaldeUserPool {}\n" })
+      .forEach(([file, text]) => write(file, text));
+    await profile(chat);
+    const file = 'dev/cloud/src/agents/support-chat.ts';
+    const forAccount = fs.readFileSync(path.join(root, file), 'utf8');
+    const forMembers = (members: string): void => write(
+      'agents/support-chat.ts',
+      `import { MembersUserPool } from '../user-pools/members';\n${forAccount.replace('readonly chat = {', `readonly chat = {\n    userPools: [MembersUserPool],${members}`)}`,
+    );
+
+    forMembers(" businessName: 'Riverside Tennis',");
+    output.length = 0;
+    await check('support-chat');
+    expect(output).toContain('  Pools    members, who know the business as Riverside Tennis');
+
+    forMembers('');
+    await expect(check('support-chat')).rejects.toThrow(`${file}: the chat of profile "support-chat" names user pools, so it needs a "businessName" of 1 to 60 characters.`);
+  }, CHECK_TIMEOUT_MS * 2);
+
   it('shows an agent step as a run would see it, with the first message of an input', async () => {
     Object.entries({ ...PROJECT, ...STEP_FILES }).forEach(([file, text]) => write(file, text));
     await profile({ name: 'SupportSteps' });

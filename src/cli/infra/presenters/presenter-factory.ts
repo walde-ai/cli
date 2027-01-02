@@ -21,6 +21,7 @@ import { IStorePresenter } from '@/cli/domain/ports/presenters/i-store-presenter
 import { IEnvPresenter } from '@/cli/domain/ports/presenters/i-env-presenter';
 import { ICloudDeployPresenter } from '@/cli/domain/ports/presenters/i-cloud-deploy-presenter';
 import { IDeployPresenter } from '@/cli/domain/ports/presenters/i-deploy-presenter';
+import type { IUserAccountsPresenter } from '@/cli/domain/ports/presenters/i-user-accounts-presenter';
 import { IUserPresenter } from '@/cli/domain/ports/presenters/i-user-presenter';
 import { ICredentialsPresenterV1 } from '@/cli/domain/ports/presenters/i-credentials-presenter-v1';
 import { IFrontendManifestPresenter } from '@/cli/domain/ports/presenters/i-frontend-manifest-presenter';
@@ -50,6 +51,7 @@ import { CloudVersionPresenterV1 } from './cloud-version-presenter-v1';
 import { DeployPresenterV1 } from './deploy-presenter-v1';
 import { BillingPresenterV1 } from './billing-presenter-v1';
 import type { IBillingPresenter } from '@/cli/domain/ports/presenters/i-billing-presenter';
+import { UserAccountsPresenterV1 } from './user-accounts-presenter-v1';
 import { UserPresenterV1 } from './user-presenter-v1';
 import { CredentialsPresenterV1 } from './credentials-presenter-v1';
 import { FrontendManifestPresenterV1 } from './frontend-manifest-presenter-v1';
@@ -60,7 +62,15 @@ import { ProcessTerminalComponent } from './components/process-terminal-componen
 import { DefaultProgressComponent } from './components/default-progress-component';
 import { DefaultPresenterConfig } from './default-presenter-config';
 import { GitHubPresenterV1 } from './github-presenter-v1';
+import { MemberPresenterV1 } from './member-presenter-v1';
 import type { IGitHubPresenter } from '@/cli/domain/ports/presenters/i-github-presenter';
+import type { IMemberPresenter } from '@/cli/domain/ports/presenters/i-member-presenter';
+import { StripePresenterV1 } from './stripe-presenter-v1';
+import type { IStripePresenter } from '@/cli/domain/ports/presenters/i-stripe-presenter';
+import { WhatsAppPresenterV1 } from './whatsapp-presenter-v1';
+import type { IWhatsAppPresenter } from '@/cli/domain/ports/presenters/i-whatsapp-presenter';
+import { LinkedAccountPresenterV1 } from './linked-account-presenter-v1';
+import type { ILinkedAccountPresenter } from '@/cli/domain/ports/presenters/i-linked-account-presenter';
 
 /**
  * Factory for creating presenters
@@ -279,6 +289,60 @@ export class PresenterFactory {
       (text) => { process.stdout.write(text); },
       (text) => { process.stderr.write(text); },
     );
+  }
+
+  /**
+   * Create the presenter of `walde member`
+   */
+  public static createMemberPresenter(): IMemberPresenter {
+    return new MemberPresenterV1({
+      prompt: new DefaultPromptComponent(),
+      write: (text) => { process.stdout.write(text); },
+      writeError: (text) => { process.stderr.write(text); },
+    });
+  }
+
+  /**
+   * Create the presenter of `walde whatsapp`
+   */
+  public static createWhatsAppPresenter(): IWhatsAppPresenter {
+    return new WhatsAppPresenterV1({
+      prompt: new DefaultPromptComponent(),
+      stdinIsTerminal: () => process.stdin.isTTY === true,
+      write: (text) => { process.stdout.write(text); },
+      writeError: (text) => { process.stderr.write(text); },
+    });
+  }
+
+  /**
+   * Create the presenter of `walde stripe`
+   */
+  public static createStripePresenter(): IStripePresenter {
+    return new StripePresenterV1({
+      prompt: new DefaultPromptComponent(),
+      write: (text) => { process.stdout.write(text); },
+      writeError: (text) => { process.stderr.write(text); },
+    });
+  }
+
+  /**
+   * Create the presenter of `walde linked-account`
+   */
+  public static createLinkedAccountPresenter(): ILinkedAccountPresenter {
+    return new LinkedAccountPresenterV1({
+      write: (text) => { process.stdout.write(text); },
+      writeError: (text) => { process.stderr.write(text); },
+    });
+  }
+
+  /**
+   * Create the presenter of `walde user link`, `accounts` and `unlink`
+   */
+  public static createUserAccountsPresenter(): IUserAccountsPresenter {
+    return new UserAccountsPresenterV1({
+      write: (text) => { process.stdout.write(text); },
+      writeError: (text) => { process.stderr.write(text); },
+    });
   }
 
   /**

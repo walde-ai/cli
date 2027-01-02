@@ -10,14 +10,29 @@ export interface ICredentialsPresenterV1 {
   displayCredentials(parsedCredentials: ParsedCredentials): void;
 
   /**
-   * Display error when no credentials found
+   * Nobody has signed in on this stage
    */
-  displayNoCredentials(): void;
+  displayNoCredentials(loginCommand: string): void;
+
+  /**
+   * The sign-in is stored, and its tokens cannot be renewed any more
+   */
+  displaySignInOver(loginCommand: string): void;
+
+  /**
+   * The sign-in is stored, and this renewal of its token failed
+   */
+  displayNotRenewed(reason: string): void;
 
   /**
    * Start loading indicator for refresh operation
    */
   startRefreshLoading(): void;
+
+  /**
+   * Stop loading, before a failure is shown
+   */
+  stopRefreshLoading(): void;
 
   /**
    * Stop loading and show success message for refresh

@@ -1,6 +1,6 @@
 import * as path from 'path';
 
-import { FileWorkspaceConfigRepo, MakeWaldeWorkspace, TaskKind, WaldeSchedule } from '@walde.ai/sdk';
+import { FileWorkspaceConfigRepo, MakeWaldeWorkspace, TaskKind, WaldeSchedule, WaldeStripe, WaldeWhatsApp } from '@walde.ai/sdk';
 import type { ScaffoldTaskEventTrigger, ScaffoldTaskScheduleTrigger, ScaffoldTaskTrigger } from '@walde.ai/sdk';
 import { defaultEventTriggerIdOf } from '@walde.ai/sdk';
 
@@ -8,11 +8,17 @@ import { UserError } from '@/cli/domain/exceptions';
 
 const SUPPORTED_TASK_KINDS: readonly TaskKind[] = Object.freeze(['api', 'task'] as const);
 
-/** The trigger kinds `--kind task` takes: a schedule that says when it runs, or an event it subscribes to. */
-const SUPPORTED_TASK_TRIGGER_KINDS: readonly string[] = Object.freeze(['schedule', 'event'] as const);
+/** What `--trigger` takes for `--kind task`: a schedule that says when it runs, an event it subscribes to, the messages of customers on WhatsApp, or the payments on Stripe. */
+const SUPPORTED_TASK_TRIGGER_KINDS: readonly string[] = Object.freeze(['schedule', 'event', 'whatsapp', 'stripe'] as const);
 
 /** The default id of the trigger a scaffold writes, overridden by `--trigger-id`. */
 const DEFAULT_TRIGGER_ID = 'schedule';
+
+/** The same for `--trigger whatsapp`. */
+const DEFAULT_WHATSAPP_TRIGGER_ID = 'on-whatsapp';
+
+/** The same for `--trigger stripe`. */
+const DEFAULT_STRIPE_TRIGGER_ID = 'on-paid';
 
 /** A duration as `--every` takes it: a count and `m`, `h` or `d`. */
 const DURATION_PATTERN = /^(\d+)(m|h|d)$/;
@@ -27,7 +33,7 @@ export interface CommandTaskCreateOptions {
   kind: string;
   /** Optional explicit target path; defaults to the nearest workspace root */
   targetPath?: string;
-  /** The trigger a plain task runs under: `schedule` or `event`. */
+  /** The trigger a plain task runs under: `schedule`, `event`, `whatsapp` or `stripe`. */
   trigger?: string;
   /** `--event <name>`: for `--trigger event`, the event the task subscribes to. */
   event?: string;
@@ -92,9 +98,14 @@ export class CommandTaskCreate {
     // A plain task: its trigger beside the task, aligned with `Trigger:`.
     console.log(`  Task:       dev/cloud/src/${created.directory}/${created.kebab}.ts`);
     if (created.trigger.kind === 'event') {
-      console.log(`  Contracts:  ${created.trigger.eventDefinitionFile}`);
+      if (created.trigger.eventDefinitionFile !== undefined) {
+        console.log(`  Contracts:  ${created.trigger.eventDefinitionFile}`);
+      }
       console.log(`  Event:      ${created.trigger.description}`);
       console.log(`  Trigger id: ${created.trigger.id}`);
+      if (options.trigger === 'stripe') {
+        console.log('  Needs:      the package stripe (npm install stripe in dev/cloud)');
+      }
       return;
     }
     console.log(`  Trigger:    ${created.trigger.kind} (${created.trigger.description})`);
@@ -129,7 +140,7 @@ export class CommandTaskCreate {
 export function triggerOf(options: CommandTaskCreateOptions): ScaffoldedTrigger | undefined {
   if (options.trigger === undefined) {
     if (options.kind === 'task') {
-      throw new UserError('walde task create --kind task requires --trigger schedule or --trigger event: a task runs when a trigger says so.');
+      throw new UserError('walde task create --kind task requires --trigger schedule, --trigger event, --trigger whatsapp or --trigger stripe: a task runs when a trigger says so.');
     }
     return undefined;
   }
@@ -140,6 +151,12 @@ export function triggerOf(options: CommandTaskCreateOptions): ScaffoldedTrigger 
     throw new UserError(
       `Unsupported trigger '${options.trigger}' for --kind task. Supported triggers: ${SUPPORTED_TASK_TRIGGER_KINDS.join(', ')}.`,
     );
+  }
+  if (options.trigger === 'whatsapp') {
+    return { kind: 'event', id: options.triggerId ?? DEFAULT_WHATSAPP_TRIGGER_ID, eventName: WaldeWhatsApp.Message.name };
+  }
+  if (options.trigger === 'stripe') {
+    return { kind: 'event', id: options.triggerId ?? DEFAULT_STRIPE_TRIGGER_ID, eventName: WaldeStripe.event('checkout.session.completed').name };
   }
   if (options.trigger === 'event') {
     if (options.event === undefined) {

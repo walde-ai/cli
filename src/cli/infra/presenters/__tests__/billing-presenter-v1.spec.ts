@@ -190,8 +190,8 @@ describe('walde billing formatters', () => {
     expect(formatBillingInvoices({ invoices: [], next: '' }, UTC)).toBe('No invoices yet.');
   });
 
-  it('errors: the sentence, the owner line for forbidden, and the hub address where the user acts in the hub', () => {
-    expect(billingErrorMessage(new WaldeBillingError('forbidden', 'x'), HUB)).toBe('Only account owners can manage billing.');
+  it('errors: the sentence, and the hub address where the user acts in the hub', () => {
+    expect(billingErrorMessage(new WaldeBillingError('forbidden', 'Only account owners can manage billing.'), HUB)).toBe('Only account owners can manage billing.');
     expect(billingErrorMessage(new WaldeBillingError('card-required', 'Add a card first.'), HUB)).toBe(`Add a card in the hub first: ${HUB}`);
     expect(billingErrorMessage(new WaldeBillingError('details-missing', 'Add billing details first.'), HUB)).toBe(`Add billing details in the hub first: ${HUB}`);
     expect(billingErrorMessage(new WaldeBillingError('card-declined', 'Card declined: insufficient funds. Nothing was charged.'), HUB))
@@ -261,9 +261,16 @@ describe('BillingPresenterV1', () => {
 
   it('prints Error: <message> on stderr and sets the exit code', () => {
     const { presenter, errors } = make();
-    presenter.presentError(new WaldeBillingError('forbidden', 'x'), HUB);
+    presenter.presentError(new WaldeBillingError('forbidden', 'Only account owners can manage billing.'), HUB);
     expect(errors).toEqual(['Error: Only account owners can manage billing.']);
     expect(process.exitCode).toBe(1);
+  });
+
+  it('names the command that shows the access when the platform names a missing permission', () => {
+    const { presenter, errors } = make();
+    const sentence = 'You do not have permission to perform home.billing.manage. You need plan:change on the account.';
+    presenter.presentError(new WaldeBillingError('forbidden', sentence), HUB);
+    expect(errors).toEqual([`Error: ${sentence}`, '  See your access with: walde member show']);
   });
 
   it('prints the status, the plans, the quote and the invoices through write', () => {

@@ -8,12 +8,14 @@ import {
   renderAuthSummary,
   renderCloudDeployChanges,
   WaldeCloudDeployError,
+  WaldeNewerContentKeptError,
   type CloudApiAuthSummary,
   type CloudApiCustomPath,
   type CloudContainerPoolGroup,
   type CloudDeployTriggerSummaryRow,
   type CloudDeployWorkflowTriggerSummaryRow,
   type CloudSharedLambda,
+  type Result,
   type UnconfiguredRequiredEntry,
 } from '@walde.ai/sdk';
 import { ResolveTarget } from '@/cli/domain/interactors/resolve-target';
@@ -25,10 +27,13 @@ import type { IPushOutcomeWriter, PushStepId } from '@/cli/domain/ports/out/push
 import { CheckCloudCode } from '@/cli/domain/interactors/check-cloud-code';
 import { checkEnvLocalGitTracked } from '@/cli/domain/interactors/local-env-file-checks';
 import { commandFailureError } from '@/cli/domain/utils/command-failure';
+import { describeError } from '@/cli/domain/utils/describe-error';
 import { renderCustomPaths } from '@/cli/domain/interactors/render-custom-paths';
 import { renderContainerPools } from '@/cli/domain/interactors/render-container-pools';
 import { renderContainerWarning } from '@/cli/domain/interactors/render-container-warning';
+import { renderLeftOut } from '@/cli/domain/interactors/render-left-out';
 import { renderSharedLambdas } from '@/cli/domain/interactors/render-shared-lambdas';
+import { renderSourceFolder } from '@/cli/domain/interactors/render-source-folder';
 import { renderPublishedWorkflows, renderTaskVersions } from '@/cli/domain/interactors/render-task-versions';
 import { renderTriggerSummary, renderWorkflowTriggerSummary } from '@/cli/domain/interactors/render-trigger-summary';
 import { renderUndeclaredReads } from '@/cli/domain/interactors/render-undeclared-reads';
@@ -68,6 +73,13 @@ export interface CommandPushOptions {
   targetOption?: string;
   siteIdOption?: string;
   noCacheInvalidation?: boolean;
+  /**
+   * Set when this push is a project's first deploy, which publishes only
+   * what nobody pushed yet. It names the ETags of the platform's placeholder
+   * page, the only page that it replaces, and says whether it brings the
+   * platform's own starter, whose cloud code a later first deploy may replace.
+   */
+  firstDeploy?: { readonly placeholderEtags: readonly string[]; readonly isStarter: boolean };
 }
 
 /**
@@ -85,6 +97,12 @@ export interface CommandPushOptions {
  * There is no content and no asset folder step: the project repository
  * carries no content folder, and content and assets are managed through the
  * platform's write surface (the hub, the CLI publish commands, or the SDK).
+ *
+ * A project's first deploy (`firstDeploy`) replaces nothing that was pushed
+ * to the site in the meantime. Cloud code that is already there ends the push
+ * before the UI, which was built for other cloud code; a page that is no
+ * longer the placeholder is kept. Either way the push completes, with
+ * `uiPublished` false.
  *
  * With an outcome writer (the deploy container sets `WALDE_PUSH_OUTCOME_FILE`)
  * the command records how it ended: the id of the step that failed, or
@@ -230,16 +248,25 @@ export class CommandPush {
     if (!existsSync(uiPath)) {
       throw new UserError(missingUiOutputMessage(relative(rootPath, uiPath), workspaceConfig.ui.buildCommand));
     }
+    const uiCheck = await MakeWaldeWorkspace().checkBuiltUi({ path: uiPath, workspaceRoot: rootPath }).resolve();
+    if (uiCheck.isErr()) {
+      throw new UserError(`${describeError(uiCheck.unwrapErr())} The push stopped at ${relative(rootPath, uiPath)}: check the UI build and "ui.distFolder" in walde.json.`);
+    }
+    const sourceWarning = renderSourceFolder(relative(rootPath, uiPath) || '.', uiCheck.unwrap().sourceMarkers);
+    if (sourceWarning.length > 0) {
+      this.presenter.presentStepWarning(sourceWarning);
+    }
 
     const cloudTasksPath = resolve(rootPath, 'dev/cloud/src/tasks');
     const cloudApisPath = resolve(rootPath, 'dev/cloud/src/apis');
     const cloudStoresPath = resolve(rootPath, 'dev/cloud/src/stores');
     const cloudUserPoolsPath = resolve(rootPath, 'dev/cloud/src/user-pools');
     // The push reads the presets directory beside the user pools one, and the
-    // workflows and cases directories beside the stores one.
+    // workflows, cases, and templates directories beside the stores one.
     const cloudPresetsPath = resolve(rootPath, 'dev/cloud/src/presets');
     const cloudWorkflowsPath = resolve(rootPath, 'dev/cloud/src/workflows');
     const cloudCasesPath = resolve(rootPath, 'dev/cloud/src/cases');
+    const cloudTemplatesPath = resolve(rootPath, 'dev/cloud/src/templates');
     if (
       existsSync(cloudTasksPath) ||
       existsSync(cloudApisPath) ||
@@ -248,6 +275,7 @@ export class CommandPush {
       existsSync(cloudPresetsPath) ||
       existsSync(cloudWorkflowsPath) ||
       existsSync(cloudCasesPath) ||
+      existsSync(cloudTemplatesPath) ||
       AGENT_DIRECTORIES.some((directory) => existsSync(resolve(rootPath, directory)))
     ) {
       const trackedWarning = checkEnvLocalGitTracked(rootPath);
@@ -268,6 +296,7 @@ export class CommandPush {
       let sharedLambdas: readonly CloudSharedLambda[] = [];
       let containerPools: readonly CloudContainerPoolGroup[] = [];
       let customPaths: readonly CloudApiCustomPath[] = [];
+      const kept: { cloudCode: WaldeNewerContentKeptError | null } = { cloudCode: null };
       await this.runStep(progress, 'cloud-push', 'Pushing cloud code...', async () => {
         const result = await walde.site({ id: siteId })
           .cloud()
@@ -276,10 +305,16 @@ export class CommandPush {
           .push({
             onNewRequiredEntries: (entries) => this.presenter.presentStepWarning(renderNewRequired(entries)),
             onUndeclaredReads: (reads) => this.presenter.presentStepWarning(renderUndeclaredReads(reads)),
+            ...(options.firstDeploy !== undefined ? { firstDeploy: { isStarter: options.firstDeploy.isStarter } } : {}),
           })
           .resolve();
         if (result.isErr()) {
-          throw result.unwrapErr();
+          const error = result.unwrapErr();
+          if (error instanceof WaldeNewerContentKeptError) {
+            kept.cloudCode = error;
+            return;
+          }
+          throw error;
         }
         const deployed = result.unwrap();
         progress.cloudDeployId = deployed.deployId;
@@ -297,6 +332,10 @@ export class CommandPush {
         containerPools = deployed.containerPools ?? [];
         customPaths = deployed.customPaths ?? [];
       });
+      if (kept.cloudCode !== null) {
+        this.presenter.presentStepWarning(`${kept.cloudCode.message} This first deploy published nothing.`);
+        return;
+      }
       if (completedLine !== undefined) {
         this.presenter.presentStepInfo(completedLine);
       }
@@ -338,15 +377,18 @@ export class CommandPush {
       }
     }
 
-    await this.runStep(progress, 'ui-push', 'Pushing UI...', async () => {
-      const result = await walde.site({ id: siteId })
-        .uploadUiFromFolder({ path: uiPath })
-        .resolve();
-      if (result.isErr()) {
-        throw result.unwrapErr();
-      }
-    });
-    progress.uiPublished = true;
+    const uiKept = await this.pushUi(progress, async () => await walde.site({ id: siteId })
+      .uploadUiFromFolder({
+        path: uiPath,
+        workspaceRoot: rootPath,
+        onLeftOut: (paths) => this.presenter.presentStepWarning(renderLeftOut(paths, 'the workspace')),
+        ...(options.firstDeploy !== undefined ? { firstDeploy: { placeholderEtags: options.firstDeploy.placeholderEtags } } : {}),
+      })
+      .resolve());
+    progress.uiPublished = uiKept === null;
+    if (uiKept !== null) {
+      this.presenter.presentStepWarning(uiKept.message);
+    }
 
     if (!options.noCacheInvalidation) {
       await this.runStep(progress, 'cache-invalidate', 'Invalidating cache...', async () => {
@@ -358,6 +400,25 @@ export class CommandPush {
         }
       });
     }
+  }
+
+  /** Runs the UI step; answers why the site's page was kept, or `null` when the UI was published. */
+  private async pushUi(
+    progress: PushProgress,
+    upload: () => Promise<Result<void, Error>>,
+  ): Promise<WaldeNewerContentKeptError | null> {
+    let kept: WaldeNewerContentKeptError | null = null;
+    await this.runStep(progress, 'ui-push', 'Pushing UI...', async () => {
+      const result = await upload();
+      if (result.isErr()) {
+        const error = result.unwrapErr();
+        if (!(error instanceof WaldeNewerContentKeptError)) {
+          throw error;
+        }
+        kept = error;
+      }
+    });
+    return kept;
   }
 
   private async runStep(

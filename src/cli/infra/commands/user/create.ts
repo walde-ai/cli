@@ -14,6 +14,7 @@ import {
 interface UserCreateFlags extends UserTargetFlags {
   readonly email: string;
   readonly name?: string;
+  readonly language?: string;
   readonly group: string[];
   readonly attribute: string[];
 }
@@ -25,6 +26,7 @@ export function createUserCreateCommand(deps: UserCommandDependencies): Command 
     .description('Invite a user to a user pool')
     .requiredOption('--email <email>', 'Email address of the user to invite')
     .option('--name <name>', 'Display name for the user')
+    .option('--language <language>', 'Language of the user, two small letters, such as it')
     .option('--group <name>', 'Group to assign the user to (repeatable)', collectRepeatable, [])
     .option(
       '--attribute <name=value>',
@@ -43,6 +45,7 @@ export function createUserCreateCommand(deps: UserCommandDependencies): Command 
         await interactor.execute({
           email: options.email,
           name: options.name,
+          language: options.language,
           groups: options.group,
           attributes: options.attribute,
           pool: options.pool,

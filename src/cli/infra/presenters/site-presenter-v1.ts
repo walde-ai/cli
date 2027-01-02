@@ -1,5 +1,5 @@
 import Table from 'cli-table3';
-import { ISitePresenter } from '@/cli/domain/ports/presenters/i-site-presenter';
+import { FailedSiteWait, ISitePresenter, UnfinishedSiteWait } from '@/cli/domain/ports/presenters/i-site-presenter';
 import { ISpinnerComponent } from '@/cli/domain/ports/presenters/components/i-spinner-component';
 import { IPromptComponent } from '@/cli/domain/ports/presenters/components/i-prompt-component';
 import { PresenterConfig } from '@/cli/domain/ports/presenters/presenter-config';
@@ -158,8 +158,25 @@ export class SitePresenterV1 implements ISitePresenter {
     process.exitCode = 1;
   }
 
-  public presentProvisioningFailed(): void {
-    console.error(CliTheme.error('✗ Site provisioning failed. Please try again later.'));
+  public presentSetupUnfinished({ siteId, stateError, listCommand }: UnfinishedSiteWait): void {
+    if (stateError === null) {
+      console.error(CliTheme.body(`The time given with --wait is over, and the site ${siteId} is still being set up. The setup goes on.`));
+      console.error(CliTheme.body(`See its state with: ${listCommand}`));
+    } else {
+      this.presentUnknownState(siteId, stateError);
+      console.error(CliTheme.body(`The site exists. See its state with: ${listCommand}`));
+    }
+    process.exitCode = 1;
+  }
+
+  public presentSetupFailed({ siteId, deleteCommand }: FailedSiteWait): void {
+    console.error(CliTheme.error(`✗ The setup of the site ${siteId} failed. The site exists, but it is not ready for use.`));
+    console.error(CliTheme.body(`Contact Walde support with this id, or delete the site: ${deleteCommand}`));
+    process.exitCode = 1;
+  }
+
+  public presentDeletedMeanwhile(siteId: string): void {
+    console.error(CliTheme.error(`✗ The site ${siteId} was deleted while this command waited for it.`));
     process.exitCode = 1;
   }
 
@@ -179,13 +196,29 @@ export class SitePresenterV1 implements ISitePresenter {
     console.log(CliTheme.accent('✓ Site deleted'));
   }
 
-  public presentDeletionFailed(): void {
-    console.error(CliTheme.error('✗ Failed to delete site'));
+  public presentDeletionUnfinished({ siteId, stateError, listCommand }: UnfinishedSiteWait): void {
+    if (stateError === null) {
+      console.error(CliTheme.body(`The time given with --wait is over, and the site ${siteId} is still being deleted. The deletion goes on.`));
+    } else {
+      this.presentUnknownState(siteId, stateError);
+    }
+    console.error(CliTheme.body(`The list of sites names it until it is gone: ${listCommand}`));
+    process.exitCode = 1;
+  }
+
+  public presentDeletionFailed({ siteId, deleteCommand }: FailedSiteWait): void {
+    console.error(CliTheme.error(`✗ The deletion of the site ${siteId} failed. The site still exists, but parts of it may be gone.`));
+    console.error(CliTheme.body(`Delete it again with: ${deleteCommand}`));
+    console.error(CliTheme.body('If that fails too, contact Walde support with this id.'));
     process.exitCode = 1;
   }
 
   public presentDeletionCancelled(): void {
     console.log(CliTheme.soft('Deletion cancelled.'));
+  }
+
+  private presentUnknownState(siteId: string, stateError: string): void {
+    console.error(CliTheme.body(`The wait for the site ${siteId} ended, and its state could not be read: ${stateError}`));
   }
 
   private formatCustomDomainsSummary(site: Site): string {

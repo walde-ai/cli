@@ -51,7 +51,7 @@ describe('presenters that report a failure set exit code 1', () => {
   });
 
   it('CredentialsPresenterV1.displayNoCredentials prints to stderr and sets exit code 1', () => {
-    new CredentialsPresenterV1(spinner).displayNoCredentials();
+    new CredentialsPresenterV1(spinner).displayNoCredentials('walde login');
     expect(process.exitCode).toBe(1);
     expect(errors.join('\n')).toContain('No credentials found');
   });

@@ -36,7 +36,8 @@ function makeEnvDoc(): sdk.SiteEnvironment {
   };
 }
 
-function mockAdmin(doc: sdk.SiteEnvironment) {
+/** `site` is what the read of the site itself answers. */
+function mockAdmin(doc: sdk.SiteEnvironment, site: sdk.Result<unknown, string> = sdk.err('not read')) {
   const setVar = vi.fn(async (_input: unknown) => sdk.ok(doc));
   const setSec = vi.fn(async (_input: unknown) => sdk.ok(doc));
   const delVar = vi.fn(async () => sdk.ok(doc));
@@ -44,9 +45,11 @@ function mockAdmin(doc: sdk.SiteEnvironment) {
   const propagate = vi.fn(async () => sdk.ok(doc));
   const rotateKey = vi.fn(async () => sdk.ok(doc));
   const ready = vi.fn(async () => sdk.ok(doc));
+  const readSite = vi.fn(async () => site);
 
   const spy = vi.spyOn(sdk, 'MakeWaldeAdmin').mockReturnValue({
     site: () => ({
+      get: () => ({ resolve: () => readSite() }),
       environment: () => ({
         get: () => ({ resolve: async () => sdk.ok(doc) }),
         variable: () => ({
@@ -64,7 +67,7 @@ function mockAdmin(doc: sdk.SiteEnvironment) {
     }),
   } as unknown as sdk.WaldeAdmin);
 
-  return { spy, setVar, setSec, delVar, delSec, propagate, rotateKey, ready };
+  return { spy, setVar, setSec, delVar, delSec, propagate, rotateKey, ready, readSite };
 }
 
 function makePresenter(): IEnvPresenter {
@@ -98,6 +101,44 @@ const workspaceConfigRepo = { findWorkspace: async () => null } as any;
 const credentialsProvider = {} as any;
 
 describe('walde env commands', () => {
+  describe('--wait on a site whose environment reads as never changed', () => {
+    /** What the API answers for a site without environment rows: one that never had a value, or a deleted one. */
+    const never: sdk.SiteEnvironment = { ...makeEnvDoc(), propagation: { state: 'APPLIED', revision: 0, appliedRevision: 0, error: '' } };
+
+    async function propagate(site: sdk.Result<unknown, string>, doc = never) {
+      const admin = mockAdmin(doc, site);
+      const presenter = makePresenter();
+      const command = new CommandEnvPropagate(credentialsProvider, workspaceConfigRepo, resolveTarget, configLoader, presenter);
+      const ended = await command.execute({ siteId: 'site-1', wait: 30 }).then(() => null, (error: Error) => error.message);
+      admin.spy.mockRestore();
+      return { ended, presenter, admin };
+    }
+
+    it.each(['DELETED', 'DELETE_REQUESTED'])('reports no change as applied when the site is %s', async (state) => {
+      const { ended, presenter } = await propagate(sdk.ok({ state }));
+      expect(ended).toBe('The site site-1 was deleted while this command waited, and its environment with it.');
+      expect(presenter.presentApplied).not.toHaveBeenCalled();
+    });
+
+    it('reports the change as applied when the site is there', async () => {
+      const { ended, presenter } = await propagate(sdk.ok({ state: 'UPDATED' }));
+      expect(ended).toBeNull();
+      expect(presenter.presentApplied).toHaveBeenCalledOnce();
+    });
+
+    it('claims nothing when the site cannot be read', async () => {
+      const { ended, presenter } = await propagate(sdk.err('You may not read this site.'));
+      expect(ended).toBe('You may not read this site.');
+      expect(presenter.presentApplied).not.toHaveBeenCalled();
+    });
+
+    it('asks for the site only then', async () => {
+      const { ended, admin } = await propagate(sdk.err('not read'), makeEnvDoc());
+      expect(ended).toBeNull();
+      expect(admin.readSite).not.toHaveBeenCalled();
+    });
+  });
+
   it('refuses passing a secret value as a positional CLI argument before any write', async () => {
     const doc = makeEnvDoc();
     const admin = mockAdmin(doc);

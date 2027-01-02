@@ -38,6 +38,10 @@ import { createCloudCommandGroup } from './cloud/index';
 import { createDeployCommandGroup } from './deploy/index';
 import { createBillingCommandGroup } from './billing/index';
 import { createGitHubCommandGroup } from './github/index';
+import { createMemberCommandGroup } from './member/index';
+import { createStripeCommandGroup } from './stripe/index';
+import { createWhatsAppCommandGroup } from './whatsapp/index';
+import { createLinkedAccountCommandGroup } from './linked-account/index';
 import { DependencyFactory } from '@/cli/infra/factories/dependency-factory';
 import { withCommonOptions } from './common-options';
 
@@ -94,6 +98,10 @@ export function createProgram(factory: DependencyFactory): Command {
   program.addCommand(withCommonOptions(createDeployCommandGroup(factory.createDeployCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createBillingCommandGroup(factory.createBillingCommandGroupDependencies())));
   program.addCommand(withCommonOptions(createGitHubCommandGroup(factory.createGitHubCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createMemberCommandGroup(factory.createMemberCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createWhatsAppCommandGroup(factory.createWhatsAppCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createStripeCommandGroup(factory.createStripeCommandGroupDependencies())));
+  program.addCommand(withCommonOptions(createLinkedAccountCommandGroup(factory.createLinkedAccountCommandGroupDependencies())));
 
   return program;
 }

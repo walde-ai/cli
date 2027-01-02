@@ -31,6 +31,14 @@ export function parseUserIdentityFlags(input: UserIdentityFlagInput): ParsedUser
   return { identity: { id: input.id! }, label: input.id! };
 }
 
+/** The language of `--language`, refused before the command looks for the site. */
+export function parseLanguageFlag(text: string | undefined): string | undefined {
+  if (text !== undefined && !/^[a-z]{2}$/.test(text)) {
+    throw new UserError(`"${text}" is not a language. A language is two small letters, such as it.`);
+  }
+  return text;
+}
+
 /**
  * Parses repeatable `--attribute <name>=<value>` entries into a string record.
  */

@@ -1,4 +1,4 @@
-import { MakeWaldeAdmin } from '@walde.ai/sdk';
+import { MakeWaldeAdmin, MakeWaldeWorkspace, WaldeUploadError } from '@walde.ai/sdk';
 import { CredentialsProvider } from '@walde.ai/sdk';
 import { IUiPresenter } from '@/cli/domain/ports/presenters/i-ui-presenter';
 import { WorkspaceConfigRepo } from '@walde.ai/sdk';
@@ -8,6 +8,8 @@ import { resolve } from 'path';
 import { stat } from 'fs/promises';
 import { UserError } from '@/cli/domain/exceptions';
 import { ProjectWorkspaceConfig } from '@walde.ai/sdk';
+import { renderLeftOut } from './render-left-out';
+import { renderSourceFolder } from './render-source-folder';
 import { describeError } from '@/cli/domain/utils/describe-error';
 
 /**
@@ -26,6 +28,8 @@ export class CommandUiPush {
     try {
       let uiPath: string;
       let workspaceConfig: ProjectWorkspaceConfig | undefined;
+      // `undefined` with --site-id, which publishes a folder on its own: no link may leave it.
+      let workspaceRoot: string | undefined;
 
       if (options.siteId) {
         if (!options.path) {
@@ -38,8 +42,8 @@ export class CommandUiPush {
           throw new UserError('No workspace detected and no --site-id provided. Either run from a workspace directory or specify --site-id option.');
         }
         workspaceConfig = result.config;
-        const rootPath = result.rootPath;
-        uiPath = options.path ?? resolve(rootPath, workspaceConfig.ui.workingDirectory, workspaceConfig.ui.distFolder);
+        workspaceRoot = result.rootPath;
+        uiPath = options.path ?? resolve(workspaceRoot, workspaceConfig.ui.workingDirectory, workspaceConfig.ui.distFolder);
       }
 
       const resolvedUiPath = resolve(uiPath);
@@ -58,6 +62,17 @@ export class CommandUiPush {
       });
 
       this.presenter.showStarting(uiPath);
+
+      const builtUi = { path: resolvedUiPath, ...(workspaceRoot !== undefined ? { workspaceRoot } : {}) };
+      const uiCheck = await MakeWaldeWorkspace().checkBuiltUi(builtUi).resolve();
+      if (uiCheck.isErr()) {
+        this.presenter.showError(describeError(uiCheck.unwrapErr()));
+        return;
+      }
+      const sourceWarning = renderSourceFolder(uiPath, uiCheck.unwrap().sourceMarkers);
+      if (sourceWarning.length > 0) {
+        this.presenter.showWarning(sourceWarning);
+      }
       
       const config = await this.configLoader.execute();
       
@@ -88,13 +103,20 @@ export class CommandUiPush {
           this.presenter.showFileUploaded(filePath);
           successCount++;
         } else {
-          this.presenter.showFileError(filePath, error || new Error('Unknown error'));
+          this.presenter.showFileError(filePath, new Error(describeError(error)));
           errorCount++;
         }
       };
 
       const iterator = walde.site({ id: siteId })
-        .uploadUiFromFolder({ path: resolvedUiPath, onProgress });
+        .uploadUiFromFolder({
+          ...builtUi,
+          onProgress,
+          onLeftOut: (paths) => {
+            this.presenter.stopLoading();
+            this.presenter.showWarning(renderLeftOut(paths, workspaceRoot !== undefined ? 'the workspace' : 'the pushed folder'));
+          },
+        });
 
       const result = await iterator.resolve();
       
@@ -104,7 +126,13 @@ export class CommandUiPush {
         } else {
           this.presenter.stopLoading();
         }
-        this.presenter.showError(describeError(result.unwrapErr()));
+        const error = result.unwrapErr();
+        if (error instanceof WaldeUploadError) {
+          this.presenter.showUploadSummary(successCount, errorCount);
+          this.presenter.showError(error.siteState);
+          return;
+        }
+        this.presenter.showError(describeError(error));
         return;
       }
       

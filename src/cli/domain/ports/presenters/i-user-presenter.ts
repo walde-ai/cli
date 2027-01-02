@@ -25,6 +25,7 @@ export interface IUserPresenter {
     readonly group: string;
     readonly pool: string;
   }): void;
+  presentUserUpdated(params: { readonly user: string; readonly pool: string }): void;
   presentUserDisabled(params: { readonly user: string; readonly pool: string }): void;
   presentUserEnabled(params: { readonly user: string; readonly pool: string }): void;
   presentPasswordReset(params: {

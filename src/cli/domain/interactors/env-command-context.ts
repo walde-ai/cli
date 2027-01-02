@@ -3,6 +3,7 @@ import {
   MakeWaldeAdmin,
   ProjectWorkspaceConfig,
   SiteEnvironment,
+  SiteState,
   WaldeAdmin,
   WorkspaceConfigRepo,
 } from '@walde.ai/sdk';
@@ -69,6 +70,12 @@ export async function readSiteEnvironmentOrThrow(
   return result.unwrap();
 }
 
+/**
+ * Waits until the saved values reach the site. A site without environment
+ * rows reads as applied at revision 0: nobody ever changed its environment, or
+ * the site was deleted meanwhile and its rows with it. Only the site itself
+ * tells the two apart, so this reads it then (#2619).
+ */
 export async function waitForEnvReadyOrThrow(
   walde: WaldeAdmin,
   siteId: string,
@@ -84,6 +91,17 @@ export async function waitForEnvReadyOrThrow(
     .resolve();
   if (ready.isErr()) {
     throw new UserError(ready.unwrapErr());
+  }
+  if (ready.unwrap().propagation.revision > 0) {
+    return;
+  }
+
+  const site = await walde.site({ id: siteId }).get().resolve();
+  if (site.isErr()) {
+    throw new UserError(site.unwrapErr());
+  }
+  if (site.unwrap().state === SiteState.DELETED || site.unwrap().state === SiteState.DELETE_REQUESTED) {
+    throw new UserError(`The site ${siteId} was deleted while this command waited, and its environment with it.`);
   }
 }
 

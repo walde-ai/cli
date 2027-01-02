@@ -53,7 +53,7 @@ walde cache invalidate --site-id <id>
 
 ### Authentication
 ```bash
-# Get temporary AWS credentials for asset uploads
+# Show what the tokens of your sign-in hold and when they expire
 walde credentials get
 
 # Refresh authentication token

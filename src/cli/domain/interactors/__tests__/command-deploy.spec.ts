@@ -33,7 +33,7 @@ function deployment(short: string, extra: Partial<StageDeployment> = {}): StageD
   } as StageDeployment;
 }
 
-const NOTHING_LIVE = new WaldeValidationError('deploy/nothing-live: prod has no completed deployment', { statusCode: 404 });
+const NOTHING_LIVE = new WaldeValidationError('deploy/nothing-live: prod has no live deployment', { statusCode: 404 });
 
 interface Fake {
   changes: ProjectChange[][];

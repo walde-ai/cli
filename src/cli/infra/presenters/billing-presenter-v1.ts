@@ -25,6 +25,7 @@ import {
   formatAutoTopUpEur,
 } from '@/cli/domain/interactors/command-billing-auto-top-up';
 import type { BillingCredits, BillingQuoteView, IBillingPresenter } from '@/cli/domain/ports/presenters/i-billing-presenter';
+import { accessHintOf } from '@/cli/domain/utils/access-hint';
 
 import { CliTheme } from './cli-theme';
 
@@ -407,9 +408,8 @@ export function formatSettlementPreview(preview: BillingSettlementPreview, optio
 
 /**
  * The message `walde billing` prints for a failure: the platform's
- * sentence, except where the user must act elsewhere: the owners line for
- * a member, and the hub address for a missing card, missing details, and a
- * payment the bank must confirm.
+ * sentence, except where the user must act in the hub: its address for a
+ * missing card, missing details, and a payment the bank must confirm.
  */
 export function billingErrorMessage(error: Error, hubUrl: string): string {
   if (error instanceof BillingBankConfirmationError) {
@@ -417,8 +417,6 @@ export function billingErrorMessage(error: Error, hubUrl: string): string {
   }
   if (error instanceof WaldeBillingError) {
     switch (error.reason) {
-      case 'forbidden':
-        return 'Only account owners can manage billing.';
       case 'card-required':
         return `Add a card in the hub first: ${hubUrl}`;
       case 'details-missing':
@@ -562,6 +560,8 @@ export class BillingPresenterV1 implements IBillingPresenter {
 
   presentError(error: Error, hubUrl: string): void {
     this.writeError(error instanceof AutoTopUpRefusal || error instanceof SettlementRefusal ? error.message : `Error: ${billingErrorMessage(error, hubUrl)}`);
+    const accessHint = accessHintOf(error.message);
+    if (accessHint !== null) this.writeError(`  ${accessHint}`);
     process.exitCode = 1;
   }
 

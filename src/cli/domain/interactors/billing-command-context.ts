@@ -13,6 +13,7 @@ import type {
 import { UserError } from '@/cli/domain/exceptions';
 import type { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import type { BillingCredits } from '@/cli/domain/ports/presenters/i-billing-presenter';
+import { hubPageUrl } from '@/cli/domain/interactors/hub-page-url';
 
 export interface BillingCommandDependencies {
   readonly credentialsProvider: CredentialsProvider;
@@ -29,24 +30,14 @@ export interface BillingCommandContext {
   readonly mintRequestId: () => string;
 }
 
-/** The Billing page of Production's hub: the address when the endpoint names no `api.` host. */
-export const DEFAULT_BILLING_HUB_URL = 'https://hub.walde.ai/settings/billing';
+const BILLING_PAGE = '/settings/billing';
 
-/**
- * The hub's Billing page of the environment the endpoint belongs to: the
- * API host `api.<domain>` serves the hub at `hub.<domain>` (`api.walde.ai`
- * and `hub.walde.ai`, `api.gamma.walde.ai` and `hub.gamma.walde.ai`).
- */
+/** The Billing page of Production's hub, for a command that stopped before it read an endpoint. */
+export const DEFAULT_BILLING_HUB_URL = hubPageUrl('', BILLING_PAGE);
+
+/** The hub's Billing page of the environment the endpoint belongs to. */
 export function billingHubUrl(endpoint: string): string {
-  try {
-    const url = new URL(endpoint);
-    if (url.hostname.startsWith('api.')) {
-      return `${url.protocol}//hub.${url.hostname.slice('api.'.length)}/settings/billing`;
-    }
-  } catch {
-    // An endpoint that is not a URL falls back to the default.
-  }
-  return DEFAULT_BILLING_HUB_URL;
+  return hubPageUrl(endpoint, BILLING_PAGE);
 }
 
 /** Builds the admin client from the loaded configuration, as every command does, and the hub address beside it. */

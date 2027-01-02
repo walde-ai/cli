@@ -1,6 +1,7 @@
 import { MakeWaldeAdmin } from '@walde.ai/sdk';
 import { CredentialsProvider } from '@walde.ai/sdk';
 import { ICredentialsPresenterV1 } from '@/cli/domain/ports/presenters/i-credentials-presenter-v1';
+import { ReportCredentialsFailure } from './report-credentials-failure';
 
 /**
  * CLI interactor for refresh credentials command
@@ -16,8 +17,9 @@ export class CommandRefreshCredentials {
 
   /**
    * Execute the refresh credentials command
+   * @param stage The `--stage` of the run, for the command a failure names
    */
-  async execute(): Promise<void> {
+  async execute(stage: string | undefined): Promise<void> {
     const walde = MakeWaldeAdmin({
       credentialsProvider: this.credentialsProvider,
       clientId: this.clientId,
@@ -25,20 +27,14 @@ export class CommandRefreshCredentials {
       endpoint: this.endpoint
     });
 
-    try {
-      this.presenter.startRefreshLoading();
-      
-      const result = await walde.credentials().refresh().resolve();
-      
-      if (result.isOk()) {
-        this.presenter.showRefreshSuccess();
-      } else {
-        this.presenter.showRefreshError(`Failed to refresh tokens: ${result.error}`);
-        process.exit(1);
-      }
-    } catch (error: any) {
-      this.presenter.showRefreshError(`Failed to refresh tokens: ${error.message}`);
-      process.exit(1);
+    this.presenter.startRefreshLoading();
+    const result = await walde.credentials().refresh().resolve();
+
+    if (result.isOk()) {
+      this.presenter.showRefreshSuccess();
+    } else {
+      this.presenter.stopRefreshLoading();
+      await new ReportCredentialsFailure(this.credentialsProvider, this.presenter).execute({ failure: result, stage });
     }
   }
 }

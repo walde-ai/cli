@@ -1,18 +1,31 @@
 import { MakeWaldeAdmin } from '@walde.ai/sdk';
 import { CredentialsProvider } from '@walde.ai/sdk';
+import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
+import { ICredentialsPresenterV1 } from '@/cli/domain/ports/presenters/i-credentials-presenter-v1';
+import { ReportCredentialsFailure } from './report-credentials-failure';
 
 /**
  * CLI interactor for get token command
  */
 export class CommandGetToken {
-  constructor(private readonly credentialsProvider: CredentialsProvider) {}
+  constructor(
+    private readonly credentialsProvider: CredentialsProvider,
+    private readonly configLoader: ILoadConfig,
+    private readonly presenter: ICredentialsPresenterV1
+  ) {}
 
   /**
    * Execute the get token command
+   * @param stage The `--stage` of the run, for the command a failure names
    */
-  async execute(): Promise<void> {
+  async execute(stage: string | undefined): Promise<void> {
+    // A token about to expire is renewed here, by the environment of the run.
+    const { settings } = await this.configLoader.execute();
     const walde = MakeWaldeAdmin({
-      credentialsProvider: this.credentialsProvider
+      credentialsProvider: this.credentialsProvider,
+      endpoint: settings.endpoint,
+      clientId: settings.clientId,
+      region: settings.region
     });
 
     const result = await walde.credentials().getToken().resolve();
@@ -21,7 +34,7 @@ export class CommandGetToken {
       const token = result.unwrap();
       console.log(token);
     } else {
-      process.exit(1);
+      await new ReportCredentialsFailure(this.credentialsProvider, this.presenter).execute({ failure: result, stage });
     }
   }
 }

@@ -90,6 +90,10 @@ export class UserPresenterV1 implements IUserPresenter {
     console.log(`Removed ${params.user} from group '${params.group}' in pool '${params.pool}'.`);
   }
 
+  presentUserUpdated(params: { readonly user: string; readonly pool: string }): void {
+    console.log(`Updated ${params.user} in pool '${params.pool}'.`);
+  }
+
   presentUserDisabled(params: { readonly user: string; readonly pool: string }): void {
     console.log(`Disabled ${params.user} in pool '${params.pool}'.`);
   }

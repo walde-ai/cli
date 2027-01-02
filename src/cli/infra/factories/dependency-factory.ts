@@ -36,6 +36,10 @@ import { CloudCommandGroupDependencies } from '@/cli/infra/commands/cloud/index'
 import { DeployCommandGroupDependencies } from '@/cli/infra/commands/deploy/index';
 import { BillingCommandGroupDependencies } from '@/cli/infra/commands/billing/index';
 import { GitHubCommandGroupDependencies } from '@/cli/infra/commands/github/index';
+import { MemberCommandGroupDependencies } from '@/cli/infra/commands/member/index';
+import { StripeCommandGroupDependencies } from '@/cli/infra/commands/stripe/index';
+import { WhatsAppCommandGroupDependencies } from '@/cli/infra/commands/whatsapp/index';
+import type { LinkedAccountCommandGroupDependencies } from '@/cli/infra/commands/linked-account/index';
 
 /**
  * Factory interface for creating command group dependencies
@@ -79,4 +83,8 @@ export interface DependencyFactory {
   createDeployCommandGroupDependencies(): DeployCommandGroupDependencies;
   createBillingCommandGroupDependencies(): BillingCommandGroupDependencies;
   createGitHubCommandGroupDependencies(): GitHubCommandGroupDependencies;
+  createMemberCommandGroupDependencies(): MemberCommandGroupDependencies;
+  createWhatsAppCommandGroupDependencies(): WhatsAppCommandGroupDependencies;
+  createStripeCommandGroupDependencies(): StripeCommandGroupDependencies;
+  createLinkedAccountCommandGroupDependencies(): LinkedAccountCommandGroupDependencies;
 }

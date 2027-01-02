@@ -7,6 +7,7 @@ import { MakeWaldeWorkspace } from '@walde.ai/sdk';
 import { UserError } from '@/cli/domain/exceptions';
 import { CheckCloudCode, CloudCodeCheckError } from '@/cli/domain/interactors/check-cloud-code';
 import { gitignoreStoreWarning } from '@/cli/domain/interactors/gitignore-store-warning';
+import { LocalSiteAddress, viteAddressOf } from '@/cli/domain/interactors/local-site-address';
 import { viteProxyWarning } from '@/cli/domain/interactors/vite-proxy-warning';
 import {
   checkEnvLocalGitTracked,
@@ -30,6 +31,15 @@ interface ProcessState {
   process: SpawnedProcess;
   exited: boolean;
 }
+
+/** What happens to each line of a process beside being printed with its prefix. */
+interface LineHandling {
+  /** Which lines are printed; null prints all. */
+  readonly filter: ((line: string) => boolean) | null;
+  readonly onLine: ((line: string) => void) | null;
+}
+
+const EVERY_LINE: LineHandling = { filter: null, onLine: null };
 
 const WATCH_STARTING_PATTERN = /Starting compilation in watch mode/i;
 const WATCH_CHANGE_PATTERN = /File change detected\./i;
@@ -104,6 +114,9 @@ export class CommandDevStart {
 
     await this.warnWhenLocalFilesAreNotProtected(workspaceRoot, environmentFile, uiDirectory, syncedPools.length > 0 || syncedFeeds.length > 0);
 
+    const siteAddress = new LocalSiteAddress(devCloudDirectory);
+    siteAddress.clear();
+
     const apiProcess = this.processSpawner.spawn({
       command: 'npx',
       args: [
@@ -142,18 +155,31 @@ export class CommandDevStart {
       cloudDirectory: devCloudDirectory,
     });
 
-    this.pipePrefixedOutput(apiProcess.stdout, '[api] ', null);
-    this.pipePrefixedOutput(apiProcess.stderr, '[api] ', null);
-    this.pipePrefixedOutput(uiProcess.stdout, '[ui] ', null);
-    this.pipePrefixedOutput(uiProcess.stderr, '[ui] ', null);
-    this.pipePrefixedOutput(watcherProcess.stdout, '[api] ', shouldEmitCloudWatchLine);
-    this.pipePrefixedOutput(watcherProcess.stderr, '[api] ', shouldEmitCloudWatchLine);
+    this.pipePrefixedOutput(apiProcess.stdout, '[api] ', EVERY_LINE);
+    this.pipePrefixedOutput(apiProcess.stderr, '[api] ', EVERY_LINE);
+    this.pipePrefixedOutput(uiProcess.stdout, '[ui] ', { ...EVERY_LINE, onLine: (line) => this.keepSiteAddress(siteAddress, line) });
+    this.pipePrefixedOutput(uiProcess.stderr, '[ui] ', EVERY_LINE);
+    this.pipePrefixedOutput(watcherProcess.stdout, '[api] ', { ...EVERY_LINE, filter: shouldEmitCloudWatchLine });
+    this.pipePrefixedOutput(watcherProcess.stderr, '[api] ', { ...EVERY_LINE, filter: shouldEmitCloudWatchLine });
 
     await this.waitForCompletion(
       { process: apiProcess, exited: false },
       { process: uiProcess, exited: false },
       { process: watcherProcess, exited: false },
     );
+  }
+
+  /** Saves the address that Vite prints, for the tasks. */
+  private keepSiteAddress(siteAddress: LocalSiteAddress, line: string): void {
+    const address = viteAddressOf(line);
+    if (address === null) {
+      return;
+    }
+    try {
+      siteAddress.write(address);
+    } catch (error) {
+      console.warn(`The tasks do not learn the address ${address}, because it could not be saved: ${(error as Error).message}`);
+    }
   }
 
   private async syncUserPoolRegistries(workspaceRoot: string) {
@@ -276,7 +302,7 @@ export class CommandDevStart {
   private pipePrefixedOutput(
     stream: Readable | null,
     prefix: string,
-    filter: ((line: string) => boolean) | null,
+    { filter, onLine }: LineHandling,
   ): void {
     if (!stream) {
       return;
@@ -284,6 +310,7 @@ export class CommandDevStart {
 
     let buffer = '';
     const emitLine = (line: string): void => {
+      onLine?.(line);
       if (filter !== null && !filter(line)) {
         return;
       }

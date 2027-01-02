@@ -1,4 +1,4 @@
-import { MakeWaldeAdmin } from '@walde.ai/sdk';
+import { MakeWaldeAdmin, WaldeUploadError } from '@walde.ai/sdk';
 import { CredentialsProvider } from '@walde.ai/sdk';
 
 import { IAssetPresenter } from '@/cli/domain/ports/presenters/i-asset-presenter';
@@ -83,7 +83,7 @@ export class CommandAssetPushAll {
           this.presenter.showFileUploaded(filePath);
           successCount++;
         } else {
-          this.presenter.showFileError(filePath, error || new Error('Unknown error'));
+          this.presenter.showFileError(filePath, new Error(describeError(error)));
           errorCount++;
         }
       };
@@ -93,7 +93,9 @@ export class CommandAssetPushAll {
 
       const result = await future.resolve();
 
-      if (result.isErr()) {
+      // The summary below lists the files that did not arrive and sets the exit
+      // code. Those that did are live, so the cache is still invalidated.
+      if (result.isErr() && !(result.unwrapErr() instanceof WaldeUploadError)) {
         if (started) {
           this.presenter.stopProgress();
         } else {

@@ -72,6 +72,13 @@ describe('walde case set', () => {
     }]]);
   });
 
+  it('names the command that shows the access when the platform names the missing permission', async () => {
+    expect((await set({ edit: forbidden('home.case.edit. You need case:update on every project that uses this site.') }, { title: 'New' })).output).toEqual([['presentFailure', {
+      message: 'You do not have permission to perform home.case.edit. You need case:update on every project that uses this site.',
+      hint: 'See your access with: walde member show',
+    }]]);
+  });
+
   it.each<[Partial<CommandCaseSetOptions>, string]>([
     [{}, 'walde case set needs at least one of --title, --category, --tag and --status.'],
     [{ status: 'resolved' }, 'Use walde case resolve or walde case reopen for the others.'],

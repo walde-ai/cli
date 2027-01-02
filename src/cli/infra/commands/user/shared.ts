@@ -1,11 +1,15 @@
 import { Command } from 'commander';
 
-import { CredentialsProvider, FileWorkspaceConfigRepo } from '@walde.ai/sdk';
+import { CredentialsProvider, FileWorkspaceConfigRepo, WaldeError } from '@walde.ai/sdk';
 
+import { UserError } from '@/cli/domain/exceptions';
 import { IProjectRepository, ResolveTarget } from '@/cli/domain/interactors/resolve-target';
 import { ResolveUserPoolTarget } from '@/cli/domain/interactors/resolve-user-pool-target';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
+import type { IUserAccountsPresenter } from '@/cli/domain/ports/presenters/i-user-accounts-presenter';
 import type { IUserPresenter } from '@/cli/domain/ports/presenters/i-user-presenter';
+import { PresenterFactory } from '@/cli/infra/presenters/presenter-factory';
+import { Runtime } from '@/cli/infra/runtime';
 
 export interface UserCommandDependencies {
   readonly credentialsProvider: CredentialsProvider;
@@ -42,4 +46,33 @@ export function buildUserPoolTargetResolver(deps: UserCommandDependencies): Reso
 
 export function collectRepeatable(value: string, previous: string[]): string[] {
   return [...previous, value];
+}
+
+/** The options of `walde user link`, `accounts` and `unlink` beside those of the pool. */
+export interface UserAccountsFlags extends UserTargetFlags {
+  readonly email?: string;
+  readonly id?: string;
+  readonly json: boolean;
+}
+
+export function withUserAccountsOptions(command: Command): Command {
+  return withUserTargetOptions(command)
+    .option('--email <email>', 'Email address of the user')
+    .option('--id <id>', 'User id (sub) of the user')
+    .option('--json', 'Print the answer of the API as JSON', false);
+}
+
+/** A user error or an SDK error prints `Error: <sentence>` and exits 1; anything else goes to the runtime. */
+export async function runUserAccounts(run: (presenter: IUserAccountsPresenter) => Promise<void>): Promise<void> {
+  const presenter = PresenterFactory.createUserAccountsPresenter();
+  await new Runtime().run(async () => {
+    try {
+      await run(presenter);
+    } catch (error) {
+      if (!(error instanceof UserError || error instanceof WaldeError)) {
+        throw error;
+      }
+      presenter.presentError(error);
+    }
+  });
 }

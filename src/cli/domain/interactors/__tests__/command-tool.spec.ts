@@ -101,6 +101,17 @@ describe('walde tool run', () => {
     }]);
   });
 
+  it('names a user of a user pool as the person, and prints why walde dev refuses one', async () => {
+    const person = { email: 'anna@example.com', name: 'Anna Rossi', language: 'it', user: { scope: 'pool', pool: 'members', userId: 'u-1' } };
+    answer = { status: 200, body: { kind: 'succeeded', output: 1, durationMs: 14 } };
+    await run('{}', JSON.stringify(person));
+    expect(requests[0].body).toEqual({ input: {}, person });
+
+    const error = 'The member "user" of the person must be { "scope": "walde", "userId" } or { "scope": "pool", "pool", "userId" }.';
+    answer = { status: 400, body: { code: 'invalid-body', error } };
+    await expect(run('{}', JSON.stringify({ ...person, user: 'u-1' }))).rejects.toThrow(error);
+  });
+
   it('prints the issues of an input that is not valid', async () => {
     const issues = [{ path: ['orderId'], message: 'Invalid input: expected string, received number' }];
     answer = { status: 200, body: { kind: 'invalid-input', message: 'x', issues } };

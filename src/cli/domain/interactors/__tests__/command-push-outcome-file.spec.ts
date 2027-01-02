@@ -82,6 +82,7 @@ describe('CommandPush outcome file', () => {
     vi.mocked(MakeWaldeAdmin).mockReset();
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'walde-push-outcome-'));
     fs.mkdirSync(path.join(tempDir, 'dev/ui/dist'), { recursive: true });
+    fs.writeFileSync(path.join(tempDir, 'dev/ui/dist/index.html'), 'page');
   });
 
   afterEach(() => {
@@ -126,6 +127,7 @@ describe('CommandPush outcome file', () => {
     expect(outcomes[0]).toMatchObject({ state: 'failed', step: 'push', uiPublished: false });
 
     fs.mkdirSync(path.join(tempDir, 'dev/ui/dist'), { recursive: true });
+    fs.writeFileSync(path.join(tempDir, 'dev/ui/dist/index.html'), 'page');
     const long = harness({ uploadUi: async () => err(new Error('x'.repeat(1_500))) });
     await expect(long.run()).rejects.toThrow();
     expect(long.outcomes[0]).toMatchObject({ state: 'failed', step: 'ui-push', uiPublished: false });

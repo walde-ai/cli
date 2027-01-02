@@ -70,12 +70,14 @@ export class AgentPresenterV1 implements IAgentPresenter {
   }
 
   presentAgentProfileChecked({ profile, agent }: AgentProfileCheckedOutput): void {
-    const { name, model, runtime, chat } = profile;
+    const { name, model, runtime, chat, voice } = profile;
     this.print([
       `${name}  (agent ${agent.name})`,
       ...field('Model', [model]),
       ...field('Runtime', [`job ${runtime.size}`]),
       ...field('Chat', chat === null ? [] : [`${chat.name} (@${chat.handle}): ${chat.description}`]),
+      ...(chat?.userPools === undefined ? [] : field('Pools', [`${chat.userPools.join(', ')}, who know the business as ${chat.businessName}`])),
+      ...(voice === undefined ? [] : field('Voice', [voice.speaker ?? 'default'])),
       ...meansOf(agent, agent.skills),
       MODEL_NOTE,
       SOUND,

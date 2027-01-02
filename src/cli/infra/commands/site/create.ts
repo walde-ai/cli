@@ -5,6 +5,7 @@ import { Runtime } from '@/cli/infra/runtime';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ISitePresenter } from '@/cli/domain/ports/presenters/i-site-presenter';
 import { UserError } from '@/cli/domain/exceptions';
+import { getStageFromCommand } from '../common-options';
 
 export type SiteCreateDependencies = {
   credentialsProvider: CredentialsProvider;
@@ -24,9 +25,9 @@ export function createCreateCommand(deps: SiteCreateDependencies): Command {
     .requiredOption('--region <region>', 'AWS region for site resources (e.g., us-east-1)')
     .option('--locale <code>', 'Primary language of the site (e.g., it-it); the site has none when omitted')
     .option('--wait <timeout-seconds>', 'Wait for completion with timeout in seconds')
-    .action(async (siteName: string | undefined, options: { region: string; locale?: string; wait?: string }) => {
+    .action(async (siteName: string | undefined, options: { region: string; locale?: string; wait?: string }, command: Command) => {
       const waitSeconds = options.wait === undefined ? undefined : Number(options.wait);
-      await executeSiteCreate(deps, siteName, options.region, waitSeconds, options.locale);
+      await executeSiteCreate(deps, { siteName, region: options.region, waitSeconds, locale: options.locale, stage: getStageFromCommand(command) });
     });
 
   return command;
@@ -34,10 +35,7 @@ export function createCreateCommand(deps: SiteCreateDependencies): Command {
 
 async function executeSiteCreate(
   deps: SiteCreateDependencies,
-  siteName: string | undefined,
-  region: string,
-  waitSeconds?: number,
-  locale?: string
+  { siteName, region, waitSeconds, locale, stage }: { siteName?: string; region: string; waitSeconds?: number; locale?: string; stage?: string }
 ): Promise<void> {
   if (waitSeconds !== undefined && (!Number.isFinite(waitSeconds) || waitSeconds <= 0)) {
     throw new Error('--wait must be a positive number of seconds');
@@ -55,6 +53,6 @@ async function executeSiteCreate(
       deps.configLoader
     );
 
-    await commandSiteCreate.execute(siteName, region, waitSeconds, declaredLocale);
+    await commandSiteCreate.execute({ siteName, region, waitSeconds, locale: declaredLocale, stage });
   });
 }

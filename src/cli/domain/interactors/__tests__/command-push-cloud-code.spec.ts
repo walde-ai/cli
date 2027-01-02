@@ -162,6 +162,7 @@ describe('CommandPush cloud code step', () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'walde-command-push-'));
     // The UI build output the push uploads; its absence is covered below.
     fs.mkdirSync(path.join(tempDir, 'dev/ui/dist'), { recursive: true });
+    fs.writeFileSync(path.join(tempDir, 'dev/ui/dist/index.html'), 'page');
   });
 
   afterEach(() => {
@@ -280,6 +281,7 @@ describe('CommandPush cloud code step', () => {
     try {
       fs.mkdirSync(path.join(poolsDir, 'dev/cloud/src/user-pools'), { recursive: true });
       fs.mkdirSync(path.join(poolsDir, 'dev/ui/dist'), { recursive: true });
+      fs.writeFileSync(path.join(poolsDir, 'dev/ui/dist/index.html'), 'page');
       const poolsHarness = makeHarness();
       await poolsHarness.commandPush.execute(poolsHarness.workspaceConfig, poolsDir, {});
       expect(poolsHarness.directories).toHaveBeenCalledWith({
@@ -305,7 +307,7 @@ describe('CommandPush cloud code step', () => {
     });
   });
 
-  it.each(['tools', 'skills', 'connectors', 'agents', 'steps', 'workflows', 'cases'])('pushes the cloud code for a project that has %s/ alone', async (directory) => {
+  it.each(['tools', 'skills', 'connectors', 'agents', 'steps', 'workflows', 'cases', 'templates'])('pushes the cloud code for a project that has %s/ alone', async (directory) => {
     const project = makeProject({ [`dev/cloud/src/${directory}`]: true });
     const harness = makeHarness();
 
@@ -866,6 +868,7 @@ describe('the trigger summary of walde push and walde cloud push', () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'walde-push-trigger-summary-'));
     // The UI build output the push uploads after the cloud code; its absence is covered above.
     fs.mkdirSync(path.join(tempDir, 'dev/ui/dist'), { recursive: true });
+    fs.writeFileSync(path.join(tempDir, 'dev/ui/dist/index.html'), 'page');
   });
 
   afterEach(() => {

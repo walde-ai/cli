@@ -10,7 +10,7 @@ import type {
 /** What `walde deploy restore` prints before it asks for the stage name. */
 export interface DeployRestorePreview {
   readonly stageName: string;
-  /** What the stage serves now; `null` when it has no completed deployment. */
+  /** What the stage serves now; `null` when it has no live deployment. */
   readonly live: { readonly changeId: string; readonly title: string } | null;
   readonly target: { readonly changeId: string; readonly title: string };
   /**

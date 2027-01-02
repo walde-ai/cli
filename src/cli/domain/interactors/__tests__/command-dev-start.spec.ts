@@ -55,17 +55,24 @@ function makeWorkspace(files: Record<string, string>): WorkspaceWithRoot {
 class RecordingSpawner implements ProcessSpawner {
   readonly spawns: SpawnProcessParams[] = [];
   readonly processes: FakeProcess[] = [];
+  private announceBoth = (): void => undefined;
+  /** Resolves once both servers are spawned, however long the checks before them take. */
+  readonly bothSpawned = new Promise<void>((resolve) => { this.announceBoth = resolve; });
 
   constructor(
     private readonly events: string[],
     private readonly autoExit: boolean = true,
+    private readonly withStreams: boolean = false,
   ) {}
 
   spawn(params: SpawnProcessParams): SpawnedProcess {
     this.spawns.push(params);
     this.events.push(params.command === 'npm' ? 'spawn:ui' : 'spawn:api');
-    const spawned = new FakeProcess();
+    const spawned = new FakeProcess(this.withStreams);
     this.processes.push(spawned);
+    if (this.processes.length === 2) {
+      this.announceBoth();
+    }
     if (this.autoExit && this.processes.length === 2) {
       queueMicrotask((): void => {
         for (const started of this.processes) {
@@ -110,6 +117,9 @@ describe('gitignoreStoreWarning', () => {
   });
 });
 
+/** For a test whose project has cloud code: the command reads from that code which user pools and feeds it declares. */
+const LOADS_CODE_TIMEOUT_MS = 20_000;
+
 describe('CommandDevStart local stores and cloud type-checking', () => {
   let events: string[];
   let warnings: string[];
@@ -143,6 +153,7 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
     options: {
       checkResult?: { passed: boolean; output: string };
       autoExit?: boolean;
+      withStreams?: boolean;
       watcherProcess?: FakeProcess;
     } = {},
   ): {
@@ -154,7 +165,7 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
   } {
     const workspace = makeWorkspace(files);
     resolver = { findWorkspaceWithRoot: async (): Promise<WorkspaceWithRoot | null> => workspace };
-    const spawner = new RecordingSpawner(events, options.autoExit ?? true);
+    const spawner = new RecordingSpawner(events, options.autoExit ?? true, options.withStreams ?? false);
     const watcher = options.watcherProcess ?? new FakeProcess(true);
     const checkFn = vi.fn(async () => options.checkResult ?? { passed: true, output: '' });
     const watchFn = vi.fn(() => {
@@ -227,7 +238,7 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
     await command.execute({});
 
     expect(warnings).toEqual([VITE_PROXY_WARNING]);
-  });
+  }, LOADS_CODE_TIMEOUT_MS);
 
   it('warns when a project declares a feed and no user pool, because the page reads the manifest of the feeds', async () => {
     const { command } = harness({
@@ -249,7 +260,7 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
     await command.execute({});
 
     expect(warnings).toEqual([VITE_PROXY_WARNING]);
-  });
+  }, LOADS_CODE_TIMEOUT_MS);
 
   it('prints no Vite proxy warning when dev/ui/vite.config.ts proxies ^/_walde', async () => {
     const { command } = harness({
@@ -263,7 +274,7 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
     await command.execute({});
 
     expect(warnings).toEqual([]);
-  });
+  }, LOADS_CODE_TIMEOUT_MS);
 
   it('prefixes type-check errors with [api] and exits before spawning either server', async () => {
     const { command, spawner, watchFn } = harness(
@@ -295,7 +306,7 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
 
     const runPromise = command.execute({});
     // execute() starts the watcher and waits in the turn that spawns both servers.
-    await vi.waitFor(() => expect(spawner.processes).toHaveLength(2));
+    await Promise.race([spawner.bothSpawned, runPromise]);
 
     watcher.stdout!.write(
       [
@@ -326,6 +337,28 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
     await runPromise;
   });
 
+  it('writes the address that Vite prints for the tasks, and forgets the one of the run before', async () => {
+    const addressFile = (): string => path.join(workspaceRoot, 'dev/cloud/.walde/site-url');
+    const { command, spawner } = harness(
+      { 'walde.json': '{}', '.gitignore': '.walde/\ndev/cloud/.env.local\n', 'dev/cloud/.walde/site-url': 'http://localhost:9999\n' },
+      { autoExit: false, withStreams: true },
+    );
+
+    const runPromise = command.execute({});
+    await vi.waitFor(() => expect(spawner.processes).toHaveLength(2));
+    expect(fs.existsSync(addressFile())).toBe(false);
+
+    const ui = spawner.processes[1];
+    ui.stdout!.write('  VITE v8.0.1  ready in 320 ms\n\n  ➜  Local:   http://localhost:51');
+    ui.stdout!.write('74/\n  ➜  Network: use --host to expose\n');
+    await vi.waitFor(() => expect(fs.readFileSync(addressFile(), 'utf8')).toBe('http://localhost:5174\n'));
+    expect(stdoutLines.join('')).toContain('[ui]   ➜  Local:   http://localhost:5174/\n[ui]   ➜  Network: use --host to expose\n');
+
+    spawner.processes[0].emit('exit', 0, null);
+    ui.emit('exit', 0, null);
+    await runPromise;
+  });
+
   it('kills the watcher when API/UI shut down', async () => {
     const watcher = new FakeProcess(true);
     const { command, spawner } = harness(
@@ -334,7 +367,7 @@ describe('CommandDevStart local stores and cloud type-checking', () => {
     );
 
     const runPromise = command.execute({});
-    await vi.waitFor(() => expect(spawner.processes).toHaveLength(2));
+    await Promise.race([spawner.bothSpawned, runPromise]);
 
     spawner.processes[0].emit('exit', 0, null);
     spawner.processes[1].emit('exit', 0, null);

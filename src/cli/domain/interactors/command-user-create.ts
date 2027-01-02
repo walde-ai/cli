@@ -5,12 +5,13 @@ import {
   ResolveUserPoolTarget,
   type ResolveUserPoolTargetInput,
 } from '@/cli/domain/interactors/resolve-user-pool-target';
-import { parseAttributeFlags } from '@/cli/domain/interactors/user-identity-options';
+import { parseAttributeFlags, parseLanguageFlag } from '@/cli/domain/interactors/user-identity-options';
 import type { IUserPresenter } from '@/cli/domain/ports/presenters/i-user-presenter';
 
 export interface CommandUserCreateOptions extends ResolveUserPoolTargetInput {
   readonly email: string;
   readonly name?: string;
+  readonly language?: string;
   readonly groups: readonly string[];
   readonly attributes: readonly string[];
 }
@@ -24,6 +25,7 @@ export class CommandUserCreate {
 
   async execute(options: CommandUserCreateOptions): Promise<void> {
     const attributes = parseAttributeFlags(options.attributes);
+    const language = parseLanguageFlag(options.language);
     const target = await this.resolveUserPoolTarget.execute(options);
 
     if (target.mode === 'local') {
@@ -36,7 +38,7 @@ export class CommandUserCreate {
       const base = this.makeWorkspace()
         .localUserPool({ path: target.workspaceRoot, name: target.poolName, log })
         .user({ email: options.email })
-        .profile({ name: options.name ?? '', attributes });
+        .profile({ name: options.name ?? '', language, attributes });
       const future =
         options.groups.length > 0 ? base.groups(...options.groups).create() : base.create();
       const result = await future.resolve();
@@ -59,7 +61,7 @@ export class CommandUserCreate {
       .site({ id: target.siteId })
       .userPool({ name: target.poolName })
       .user({ email: options.email })
-      .profile({ name: options.name ?? '', attributes });
+      .profile({ name: options.name ?? '', language, attributes });
     const future =
       options.groups.length > 0 ? base.groups(...options.groups).create() : base.create();
     const result = await future.resolve();

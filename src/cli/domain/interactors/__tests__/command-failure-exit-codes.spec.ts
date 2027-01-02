@@ -4,6 +4,7 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MakeWaldeAdmin, SiteState, WaldeUnexpectedError, err, ok } from '@walde.ai/sdk';
 
+import { Credentials } from '@/cli/domain/entities/credentials';
 import type { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import type { ISitePresenter } from '@/cli/domain/ports/presenters/i-site-presenter';
 import { CredentialsPresenterV1 } from '@/cli/infra/presenters/credentials-presenter-v1';
@@ -55,6 +56,7 @@ describe('failure paths exit non-zero', () => {
 
   it('walde ui push exits 1 and names the cause when upload credentials are refused', async () => {
     const uiDir = fs.mkdtempSync(path.join(os.tmpdir(), 'walde-ui-push-'));
+    fs.writeFileSync(path.join(uiDir, 'index.html'), 'page');
     const refused = new WaldeUnexpectedError(
       'Failed to request UI upload credentials',
       new Error('Site not-a-site not found'),
@@ -94,7 +96,8 @@ describe('failure paths exit non-zero', () => {
       credentials: () => ({ get: () => ({ resolve: async () => err('no credentials') }) }),
     } as never);
 
-    await new CommandGetCredentials({} as never, { parse: vi.fn() } as never, new CredentialsPresenterV1(spinner)).execute();
+    const nobody = { retrieve: async () => new Credentials('', '', ''), save: vi.fn() };
+    await new CommandGetCredentials(nobody, configLoader, { parse: vi.fn() } as never, new CredentialsPresenterV1(spinner)).execute(undefined);
 
     expect(process.exitCode).toBe(1);
     expect(errors.join('\n')).toContain('No credentials found');

@@ -74,7 +74,7 @@ export function parseDeployLimit(limit: string | undefined): number {
 /** How many rows `walde deploy list` prints without `--limit`. */
 export const DEPLOY_LIST_DEFAULT_LIMIT = 20;
 
-/** Whether a read failed because the stage has no completed deployment (`404 deploy/nothing-live`). */
+/** Whether a read failed because the stage has no live deployment (`404 deploy/nothing-live`). */
 export function isNothingLive(error: WaldeError): boolean {
   return error.message.startsWith('deploy/nothing-live');
 }

@@ -4,6 +4,7 @@ import { Runtime } from '@/cli/infra/runtime';
 import { CredentialsProvider } from '@walde.ai/sdk';
 import { ILoadConfig } from '@/cli/domain/ports/in/i-load-config';
 import { ISitePresenter } from '@/cli/domain/ports/presenters/i-site-presenter';
+import { getStageFromCommand } from '../common-options';
 import { resolveSiteFromOptions } from './resolve-site-from-options';
 
 export type SiteDeleteDependencies = {
@@ -24,8 +25,8 @@ export function createDeleteCommand(deps: SiteDeleteDependencies): Command {
     .option('--id <id>', 'Site ID')
     .option('--confirm', 'Skip confirmation prompt')
     .option('--wait <timeout-seconds>', 'Wait for completion with timeout in seconds')
-    .action(async (options: { name?: string; id?: string; confirm?: boolean; wait?: string }) => {
-      await executeSiteDelete(deps, options);
+    .action(async (options: { name?: string; id?: string; confirm?: boolean; wait?: string }, command: Command) => {
+      await executeSiteDelete(deps, { ...options, stage: getStageFromCommand(command) });
     });
 
   return command;
@@ -33,7 +34,7 @@ export function createDeleteCommand(deps: SiteDeleteDependencies): Command {
 
 async function executeSiteDelete(
   deps: SiteDeleteDependencies,
-  options: { name?: string; id?: string; confirm?: boolean; wait?: string }
+  options: { name?: string; id?: string; confirm?: boolean; wait?: string; stage?: string }
 ): Promise<void> {
   const waitSeconds = options.wait === undefined ? undefined : Number(options.wait);
   if (waitSeconds !== undefined && (!Number.isFinite(waitSeconds) || waitSeconds <= 0)) {
@@ -49,6 +50,6 @@ async function executeSiteDelete(
       deps.configLoader
     );
 
-    await commandSiteDelete.execute(siteId, { confirm: options.confirm, waitSeconds });
+    await commandSiteDelete.execute(siteId, { confirm: options.confirm, waitSeconds, stage: options.stage });
   });
 }

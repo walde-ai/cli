@@ -113,7 +113,7 @@ export function caseOf(changed: Partial<WaldeCase> = {}): WaldeCase {
     assignee: { kind: 'nobody' },
     requester: { kind: 'external', identifier: 'anna@example.com' },
     tags: { order: '7731' },
-    latestExecution: { executionId: RUN, workflow: 'handle-customer-request', state: 'succeeded', startedAt: '2026-12-27T09:13:55.000Z' },
+    latestExecution: { executionId: RUN, workflow: 'handle-customer-request', state: 'succeeded', ending: 'end', startedAt: '2026-12-27T09:13:55.000Z' },
     openedAt: '2026-12-27T09:13:55.000Z',
     updatedAt: '2026-12-27T09:14:03.000Z',
     ...changed,

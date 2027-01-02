@@ -182,7 +182,40 @@ describe('CommandTaskCreate: an event trigger', () => {
     await expect(new CommandTaskCreate().execute({ name: 'OnLead', kind: 'task', trigger: 'event', event: 'notification.admin', targetPath: workspaceDir })).rejects.toThrow(/belongs to the platform/);
     await expect(new CommandTaskCreate().execute({ name: 'OnLead', kind: 'task', trigger: 'event', event: 'Lead.Created', targetPath: workspaceDir })).rejects.toThrow(/--event must be an event name matching/);
     await expect(new CommandTaskCreate().execute({ name: 'OnLead', kind: 'task', trigger: 'schedule', event: 'lead.created', every: '15m', targetPath: workspaceDir })).rejects.toThrow('--event is for --trigger event');
-    await expect(new CommandTaskCreate().execute({ name: 'OnLead', kind: 'task', targetPath: workspaceDir })).rejects.toThrow('--trigger schedule or --trigger event');
+    await expect(new CommandTaskCreate().execute({ name: 'OnLead', kind: 'task', targetPath: workspaceDir })).rejects.toThrow('--trigger schedule, --trigger event, --trigger whatsapp or --trigger stripe');
+  });
+
+  it('writes a task that answers customers for --trigger whatsapp, and no contracts file, because the SDK defines the event', async () => {
+    await new CommandTaskCreate().execute({ name: 'AnswerCustomer', kind: 'task', trigger: 'whatsapp', targetPath: workspaceDir });
+
+    expect(printedLines()).toEqual([
+      "Created task 'AnswerCustomer' (kind: task)",
+      '  Task:       dev/cloud/src/tasks/answer-customer.ts',
+      '  Event:      walde.whatsapp.message',
+      '  Trigger id: on-whatsapp',
+    ]);
+    expect(fs.existsSync(path.join(workspaceDir, 'dev/cloud/src/contracts'))).toBe(false);
+    expect(fs.readFileSync(path.join(workspaceDir, 'dev/cloud/src/tasks/answer-customer.ts'), 'utf8')).toContain('readonly permissions = [WaldeWhatsApp.grant().send()] as const;');
+
+    await expect(new CommandTaskCreate().execute({ name: 'Other', kind: 'task', trigger: 'whatsapp', event: 'lead.created', targetPath: workspaceDir })).rejects.toThrow('--event is for --trigger event');
+    await new CommandTaskCreate().execute({ name: 'Archive', kind: 'task', trigger: 'whatsapp', triggerId: 'archive', targetPath: workspaceDir });
+    expect(fs.readFileSync(path.join(workspaceDir, 'dev/cloud/src/tasks/archive.ts'), 'utf8')).toContain("WaldeTrigger.event('archive', WaldeWhatsApp.Message)");
+  });
+
+  it('writes a task that reads a paid checkout for --trigger stripe, and names the package that it needs', async () => {
+    await new CommandTaskCreate().execute({ name: 'FulfilOrder', kind: 'task', trigger: 'stripe', targetPath: workspaceDir });
+
+    expect(printedLines()).toEqual([
+      "Created task 'FulfilOrder' (kind: task)",
+      '  Task:       dev/cloud/src/tasks/fulfil-order.ts',
+      '  Event:      walde.stripe.checkout.session.completed',
+      '  Trigger id: on-paid',
+      '  Needs:      the package stripe (npm install stripe in dev/cloud)',
+    ]);
+    const task = fs.readFileSync(path.join(workspaceDir, 'dev/cloud/src/tasks/fulfil-order.ts'), 'utf8');
+    expect(task).toContain("import Stripe from 'stripe';");
+    expect(task).toContain("WaldeTrigger.event('on-paid', Paid)");
+    await expect(new CommandTaskCreate().execute({ name: 'Other', kind: 'task', trigger: 'stripe', event: 'lead.created', targetPath: workspaceDir })).rejects.toThrow('--event is for --trigger event');
   });
 
   it('refuses to overwrite an event definition the workspace already holds', async () => {

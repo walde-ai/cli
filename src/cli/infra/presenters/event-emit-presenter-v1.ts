@@ -4,7 +4,7 @@ import { printableText } from '@/cli/domain/utils/terminal-text';
 import type { EventEmitDocument, IEventEmitPresenter } from '@/cli/domain/ports/presenters/i-event-emit-presenter';
 
 /** One delivery as a line states it, as the dev server's own log does. */
-function describeDelivery(delivery: LocalEventDelivery): string {
+export function describeDelivery(delivery: LocalEventDelivery): string {
   const { outcome } = delivery;
   if (outcome.kind === 'succeeded') {
     return `succeeded in ${outcome.durationMs} ms`;

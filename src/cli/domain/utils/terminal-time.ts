@@ -1,10 +1,14 @@
 /** Times as the commands print them: in the machine's local time, or in the zone that is given. */
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** Of the name of a month, for a table. */
+const SHORT_MONTH_LENGTH = 3;
 
 interface ClockParts {
   readonly year: number;
   readonly month: string;
+  readonly monthInWords: string;
   readonly day: number;
   readonly hour: string;
   readonly minute: string;
@@ -21,9 +25,11 @@ function clockParts(iso: string, timeZone: string | undefined): ClockParts | nul
     ...(timeZone !== undefined ? { timeZone } : {}),
   }).formatToParts(date);
   const part = (type: string): string => parts.find((candidate) => candidate.type === type)?.value ?? '';
+  const monthInWords = MONTHS[Number(part('month')) - 1];
   return {
     year: Number(part('year')),
-    month: MONTHS[Number(part('month')) - 1],
+    month: monthInWords.slice(0, SHORT_MONTH_LENGTH),
+    monthInWords,
     day: Number(part('day')),
     hour: part('hour'),
     minute: part('minute'),
@@ -41,6 +47,12 @@ export function formatTableTime(iso: string, timeZone?: string): string {
 export function formatFullTime(iso: string, timeZone?: string): string {
   const parts = clockParts(iso, timeZone);
   return parts === null ? iso : `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}`;
+}
+
+/** `17 December 2026, 11:21`: a time inside a sentence that somebody sends on. */
+export function formatFullTimeInWords(iso: string, timeZone?: string): string {
+  const parts = clockParts(iso, timeZone);
+  return parts === null ? iso : `${parts.day} ${parts.monthInWords} ${parts.year}, ${parts.hour}:${parts.minute}`;
 }
 
 /** `27 Dec 2026`: the heading above the events of a day. */

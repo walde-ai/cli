@@ -8,8 +8,8 @@ import type { CloudContainerPoolGroup } from '@walde.ai/sdk';
  *
  * ```text
  * Container pools (2):
- *   shared  m1.medium  draft-reply, sort-message  20 runs of 204 MB, up to 5 containers  store messages: read
- *   shared  m1.medium  sync-crm                   20 runs of 204 MB, up to 5 containers  store messages: read; secret CRM_TOKEN
+ *   shared  m1.medium  draft-reply, sort-message  10 runs of 409 MB, up to 5 containers  store messages: read
+ *   shared  m1.medium  sync-crm                   10 runs of 409 MB, up to 5 containers  store messages: read; secret CRM_TOKEN
  * ```
  */
 export function renderContainerPools(groups: readonly CloudContainerPoolGroup[]): string {
